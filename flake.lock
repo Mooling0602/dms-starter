@@ -176,11 +176,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796413724,
-        "narHash": "sha256-3es8X051F5HQEvgKeC1MpMtrP+qSa2l5GsNSFUaVz2Q=",
+        "lastModified": 1796442745,
+        "narHash": "sha256-7hmTrk87sjj97q+Fda+37gNOi+ZxgE+Pu3enbY/h/7w=",
         "owner": "AvengeMedia",
         "repo": "DankMaterialShell",
-        "rev": "158d2dc68fcfa31dfdab88abf85a7eac6d9b7523",
+        "rev": "cb88a3749ed2f48c75cfb3cd0143c42bca852707",
         "type": "github"
       },
       "original": {
@@ -258,11 +258,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796439228,
-        "narHash": "sha256-3lk2yJnTfIGGveDxFaPGXyv8w0OEDthTqmNxb6ERc4o=",
+        "lastModified": 1796452210,
+        "narHash": "sha256-A+Mr/ts76xC8KMI8v+4aEv2J5DIlnO9BatZo60E8RqY=",
         "owner": "ELY-Open-Source",
         "repo": "ElyOffice",
-        "rev": "de684743bf54ed2ffc95fece5a4a559ef6971ede",
+        "rev": "1f915184b71d35d69f6a4ce460bb8a6f006288c0",
         "type": "github"
       },
       "original": {
@@ -349,11 +349,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796401240,
-        "narHash": "sha256-glxniXYcE4w6t5i0SSfl2iRT1iNcT6n4J52KEZayFDA=",
+        "lastModified": 1796442876,
+        "narHash": "sha256-VjVgiw06w0p7noFCoSdJb61D+RtM8mHN+z3WCBzjlGA=",
         "owner": "nix-community",
         "repo": "home-manager",
-        "rev": "d1cf0f656eb69a0d2806b8ca8c58eeaabb71de7c",
+        "rev": "40c962e04f1b4b9cc9d3c2cbffd353671569e064",
         "type": "github"
       },
       "original": {
@@ -412,11 +412,11 @@
         "systems": "systems_2"
       },
       "locked": {
-        "lastModified": 1796437228,
-        "narHash": "sha256-UJJczvgyZ8asVaZ6R707uzR4IhYbvpIW/c+UsohgnUM=",
+        "lastModified": 1796453527,
+        "narHash": "sha256-RR12a18HZ6b/k3Em4va1Vies3AZkvxypJ6WUi5P3S98=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "23312ae4e156c38d8b4c2a67de6742f2fe48e476",
+        "rev": "1d7bd3ecdb3f615682fcf5f715ccce165f29fa18",
         "type": "github"
       },
       "original": {
@@ -491,11 +491,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794638254,
-        "narHash": "sha256-xJ36v7LMQqQnEh7czFT1BQQYGDziumJf1Y7UiNgKAGc=",
+        "lastModified": 1796453539,
+        "narHash": "sha256-ArvWjABOjckVw9co2hJzf6cbLcSDAoeZzF6maJGqKZI=",
         "owner": "Mooling0602",
         "repo": "nix-packages",
-        "rev": "129a859e5f32b1f6a1fb2dd8fced392af2566fb2",
+        "rev": "e69e0e5f34da2d7837640846ce726662be0fb28a",
         "type": "github"
       },
       "original": {
