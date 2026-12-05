@@ -82,7 +82,7 @@ in
   services.howdy.settings.video.device_path =
     "/dev/v4l/by-id/usb-Sonix_Technology_Co.__Ltd._BisonCam_NB_Pro-video-index0";
 
-  system.stateVersion = "25.11";
+  system.stateVersion = "27.05";
   # SSH key used for remote administration from the phone (u0_a299).
   # Kept declarative so a rebuild that regenerates
   # /etc/ssh/authorized_keys.d does not lock out key-based access.
