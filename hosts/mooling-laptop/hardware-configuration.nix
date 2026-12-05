@@ -16,61 +16,61 @@
   hardware.xpadneo.enable = true;
 
   fileSystems."/" =
-    { device = "/dev/disk/by-uuid/63458ee8-3e14-4817-87b3-01e384dc2c28";
+    { device = "/dev/disk/by-uuid/f98f7852-48ea-4c95-8016-81e5cbad16e6";
       fsType = "btrfs";
       options = [ "subvol=@" ];
     };
 
   fileSystems."/home" =
-    { device = "/dev/disk/by-uuid/63458ee8-3e14-4817-87b3-01e384dc2c28";
+    { device = "/dev/disk/by-uuid/f98f7852-48ea-4c95-8016-81e5cbad16e6";
       fsType = "btrfs";
       options = [ "subvol=@home" ];
     };
 
   fileSystems."/nix" =
-    { device = "/dev/disk/by-uuid/63458ee8-3e14-4817-87b3-01e384dc2c28";
+    { device = "/dev/disk/by-uuid/f98f7852-48ea-4c95-8016-81e5cbad16e6";
       fsType = "btrfs";
       options = [ "subvol=@nix" ];
     };
 
   fileSystems."/var/log" =
-    { device = "/dev/disk/by-uuid/63458ee8-3e14-4817-87b3-01e384dc2c28";
+    { device = "/dev/disk/by-uuid/f98f7852-48ea-4c95-8016-81e5cbad16e6";
       fsType = "btrfs";
       options = [ "subvol=@log" ];
     };
 
   fileSystems."/var/cache" =
-    { device = "/dev/disk/by-uuid/63458ee8-3e14-4817-87b3-01e384dc2c28";
+    { device = "/dev/disk/by-uuid/f98f7852-48ea-4c95-8016-81e5cbad16e6";
       fsType = "btrfs";
       options = [ "subvol=@cache" ];
     };
 
   fileSystems."/tmp" =
-    { device = "/dev/disk/by-uuid/63458ee8-3e14-4817-87b3-01e384dc2c28";
+    { device = "/dev/disk/by-uuid/f98f7852-48ea-4c95-8016-81e5cbad16e6";
       fsType = "btrfs";
       options = [ "subvol=@tmp" ];
     };
 
   fileSystems."/.snapshots" =
-    { device = "/dev/disk/by-uuid/63458ee8-3e14-4817-87b3-01e384dc2c28";
+    { device = "/dev/disk/by-uuid/f98f7852-48ea-4c95-8016-81e5cbad16e6";
       fsType = "btrfs";
       options = [ "subvol=@snapshots" ];
     };
 
   fileSystems."/data" =
-    { device = "/dev/disk/by-uuid/3795fc9d-82fb-496d-b2e1-b4fa8b774c30";
+    { device = "/dev/disk/by-uuid/4aa36ef5-4566-4055-9799-e473d156fe66";
       fsType = "btrfs";
       options = [ "subvol=@data" ];
     };
 
   fileSystems."/boot" =
-    { device = "/dev/disk/by-uuid/C56C-4A85";
+    { device = "/dev/disk/by-uuid/86EB-A65D";
       fsType = "vfat";
       options = [ "fmask=0022" "dmask=0022" ];
     };
 
   swapDevices =
-    [ { device = "/dev/disk/by-uuid/2fe9b029-3c41-44df-9d07-9da568b3e58f"; }
+    [ { device = "/dev/disk/by-uuid/a501b045-c049-49c5-bea8-bdb84e0651f1"; }
     ];
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";

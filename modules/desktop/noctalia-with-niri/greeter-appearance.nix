@@ -29,9 +29,25 @@
 # session.json, not /var/lib/dms-greeter/session.json: greetd's preStart copies
 # the home file over the greeter one on every boot, so an edit there would only
 # survive until the next start.
+#
+# That source file belongs to DankMaterialShell, which this desktop never runs.
+# A machine that was never set up under DMS, in particular a fresh install where
+# only this repository was restored, has no session.json at all, and the greeter
+# then shows no background: it reads wallpaperPath from that file alone. The
+# service therefore seeds the file when it is missing instead of skipping; the
+# palette half above does not depend on it.
+#
+# The same applies to the rest of the lock screen, which the greeter renders from
+# a widget list in its settings.json: the shipped default has the power widget
+# disabled, so the login screen offers no way to shut down. The module declares
+# that list with the power widget enabled, and puts the account picture where the
+# greeter looks for it, since it runs as dms-greeter and cannot read a 0700 home.
 
 let
   user = config.my.username;
+
+  # The same asset modules/home/mooling/avatar.nix installs as ~/.face.
+  avatar = ../../../assets/${user}/avatar.jpg;
 
   # The wallpapers are installed into the home directory by
   # modules/home/defaults/theme.nix from these same asset files.
@@ -135,9 +151,6 @@ let
       set -eu
 
       session="''${HOME:-/home/${user}}/.local/state/DankMaterialShell/session.json"
-      # Noctalia writes this file; before its first run there is nothing to fix
-      # and the greeter keeps its own defaults.
-      [ -f "$session" ] || exit 0
 
       # Use the store interpreter: system services do not inherit a user PATH.
       mode="$(${lib.getExe pkgs.python3} ${solarMode})"
@@ -161,15 +174,83 @@ let
       # ignores wallpaperPathLight and wallpaperPathDark when choosing what to
       # show. Both are rewritten anyway so the file cannot end up describing a
       # light palette over a dark wallpaper if anything later reads them.
-      updated=$(jq --arg wp "$wallpaper" --argjson light "$light" \
-        '.isLightMode = $light | .wallpaperPath = $wp' "$session")
+      #
+      # A missing file counts as an empty object, so the first boot of a new
+      # machine gets a wallpaper instead of none. The directory is created for
+      # the same reason. Nothing else in the file is invented: DMS-only keys stay
+      # absent and the greeter keeps its own defaults for them.
+      if [ -f "$session" ]; then
+        current=$(cat "$session")
+      else
+        current='{}'
+      fi
 
-      if [ "$updated" != "$(cat "$session")" ]; then
+      updated=$(printf '%s' "$current" | jq --arg wp "$wallpaper" --argjson light "$light" \
+        '.isLightMode = $light | .wallpaperPath = $wp')
+
+      if [ "$updated" != "$current" ]; then
+        mkdir -p "$(dirname "$session")"
         printf '%s\n' "$updated" > "$session.tmp"
         mv "$session.tmp" "$session"
       fi
     '';
   };
+
+  # The login screen is the DMS lock screen, and its widget list comes from
+  # settings.json in the greeter's cache directory. With no such file the
+  # greeter uses its shipped default, where the power widget is disabled: the
+  # login screen then offers no way to shut down or reboot, which matters when
+  # the desktop is the thing that failed to start.
+  #
+  # The list below is that shipped default, limited to the widget types the
+  # greeter itself renders, with the power widget enabled. Only the keys that
+  # differ from the greeter's own fallbacks are spelled out.
+  widget = id: widgetType: enabled: extra: {
+    inherit id widgetType enabled;
+    config = {
+      displayPreferences = [ "all" ];
+      syncPositionAcrossScreens = true;
+    } // extra;
+  };
+
+  # greetd's preStart copies each entry of configFiles with `cp <path> .`, which
+  # keeps the base name, so the file has to be called settings.json in the store
+  # itself. writeText names the whole store path after the file, hence the extra
+  # directory around it.
+  greeterSettings = pkgs.runCommand "dms-greeter-settings" { } ''
+    mkdir -p $out
+    cp ${pkgs.writeText "settings.json" (builtins.toJSON {
+      greeterWidgetInstances = [
+        (widget "lock_clock" "desktopClock" true {
+          style = "expressive";
+          transparency = 0;
+          weight = 0;
+          twoTone = true;
+          showDate = false;
+          showDigitalSeconds = false;
+          showAnalogNumbers = false;
+          showAnalogSeconds = true;
+          autoPosition = true;
+          colorMode = "default";
+          customColor = "#ffffff";
+        })
+        (widget "lock_auth" "lockAuth" true {
+          style = "expressive";
+          profileVisibility = "always";
+          passwordVisibility = "always";
+        })
+        (widget "lock_status" "lockStatus" true {
+          showMediaPlayer = true;
+          showWeather = true;
+          background = false;
+        })
+        (widget "lock_power" "lockPower" true {
+          shape = "round";
+        })
+        (widget "greeter_session" "greeterSession" true { })
+      ];
+    })} $out/settings.json
+  '';
 in
 {
   # greetd's preStart copies ~/.cache/DankMaterialShell/dms-colors.json into its
@@ -179,7 +260,26 @@ in
   systemd.tmpfiles.rules = [
     "d /home/${user}/.cache/DankMaterialShell 0755 ${user} users -"
     "L+ /home/${user}/.cache/DankMaterialShell/dms-colors.json - - - - ${palette}"
+
+    # The greeter resolves the account picture from its own cache before
+    # AccountsService and ~/.face, and it runs as dms-greeter, which cannot
+    # traverse this 0700 home. Copy the declared avatar into that cache, or the
+    # login screen is the one place the avatar goes missing.
+    #
+    # The argument is the asset file rather than the ~/.face link: tmpfiles
+    # copies a symlink as a symlink, which would pin the store path of the
+    # avatar that happened to be current at boot.
+    "d /var/lib/dms-greeter/users 0755 dms-greeter dms-greeter -"
+    "d /var/lib/dms-greeter/users/${user} 0755 dms-greeter dms-greeter -"
+    "r /var/lib/dms-greeter/users/${user}/profile.jpg"
+    "C+ /var/lib/dms-greeter/users/${user}/profile.jpg 0644 dms-greeter dms-greeter - ${avatar}"
   ];
+
+  # greetd's preStart copies every entry into the cache directory, keeping the
+  # base name, which is how settings.json reaches the greeter. Files listed in
+  # configHome are copied after these, so a real DMS settings.json in the home
+  # directory still wins if one ever appears.
+  services.displayManager.dux-greeter.configFiles = [ "${greeterSettings}/settings.json" ];
 
   # Ordered before greetd so the corrected session.json is the one preStart
   # copies: the mode is then right on the first login screen of the boot, not one

@@ -75,7 +75,7 @@ in
   hardware.tuxedo-drivers.enable = true;
   boot.kernelModules = [ "tuxedo_keyboard" "clevo_acpi" ];
 
-  boot.resumeDevice = "/dev/disk/by-uuid/2fe9b029-3c41-44df-9d07-9da568b3e58f";
+  boot.resumeDevice = "/dev/disk/by-uuid/a501b045-c049-49c5-bea8-bdb84e0651f1";
 
   networking.hostName = config.my.hostname;
 
@@ -83,4 +83,10 @@ in
     "/dev/v4l/by-id/usb-Sonix_Technology_Co.__Ltd._BisonCam_NB_Pro-video-index0";
 
   system.stateVersion = "25.11";
+  # SSH key used for remote administration from the phone (u0_a299).
+  # Kept declarative so a rebuild that regenerates
+  # /etc/ssh/authorized_keys.d does not lock out key-based access.
+  users.users.${config.my.username}.openssh.authorizedKeys.keys = [
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ1t/wZ689xot4MnhmBCSOO1BYLbTJFa3gDHBzTDUPxb u0_a299@localhost"
+  ];
 }
