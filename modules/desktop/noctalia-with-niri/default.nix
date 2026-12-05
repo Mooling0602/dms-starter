@@ -110,7 +110,6 @@ in
             "gtk3"
             "gtk4"
             "kcolorscheme"
-            "kitty"
             "qt"
             "starship"
           ];
@@ -156,6 +155,21 @@ in
           user.niri-colors = {
             input_path = "niri-palette.kdl";
             output_path = "$XDG_CONFIG_HOME/niri-noctalia/noctalia.kdl";
+          };
+
+          # kitty-palette.conf is the payload of the built-in kitty template.
+          # That one cannot run here at all: its apply.sh touches
+          # ~/.config/kitty/kitty.conf before looking at anything, and Home
+          # Manager owns that path as a read-only store symlink, so the hook
+          # aborts with "permission denied" on every render. The include it
+          # would add is already declared by terminal.nix, so only the theme
+          # file has to be produced, which this user template does without a
+          # hook. Consequence: kitty no longer receives the upstream hook's
+          # `pkill -USR1 kitty`, so a palette change reaches running windows on
+          # their next config reload instead. See MAINTENANCE.md.
+          user.kitty-colors = {
+            input_path = "kitty-palette.conf";
+            output_path = "$XDG_CONFIG_HOME/kitty/themes/noctalia.conf";
           };
         };
       };
@@ -256,4 +270,5 @@ in
   # Read-only: only the template engine reads it. Noctalia watches that
   # directory for *.toml changes, so a .kdl file there causes no restarts.
   xdg.configFile."noctalia/niri-palette.kdl".source = ./niri-palette.kdl;
+  xdg.configFile."noctalia/kitty-palette.conf".source = ./kitty-palette.conf;
 }

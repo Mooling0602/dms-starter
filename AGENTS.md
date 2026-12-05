@@ -49,7 +49,7 @@
 
 9. **桌面专属的 Home Manager 配置由桌面层用 `home-manager.sharedModules` 挂载**：桌面无关的 HM 模块才放在全局接线模块 `modules/core.nix` 的 `home-manager.users.<name>.imports` 里（原位于 `flake.nix`，分拆后接线由 `modules/core.nix` 承接）。**禁止**把 DMS 生态的模块（`dms.homeModules.dank-material-shell`、`danksearch`、`dankcalendar`）或桌面专属的 `home.activation` 步骤写进 `modules/core.nix`，否则切换桌面后仍然生效（曾导致 KDE 下残留 `dms.service`、`dsearch.service`、`fcitx5-dms-theme-sync` 及 `restoreDesktopConfig` 激活步骤）。系统层模块经 `specialArgs` 拿到 `inputs`，可直接引用自己桌面所需的 input，无需在 `modules/core.nix` 为该桌面加 overlay 或 `extraSpecialArgs`。
 
-10. **Noctalia 桌面层：外观声明式，niri 配置按会话隔离**：`modules/desktop/noctalia-with-niri/` 的 shell、登录器与模块都来自锁定 nixpkgs（`noctalia` 5.2.1 + `services.displayManager.dms-greeter`，后者因为它跑在 niri 里，而 `noctalia-greeter` 的 wlroots 合成器在这台 VM 上不可用），不新增 flake input。外观（头像、壁纸、配色与应用配色模板）由 `programs.noctalia.settings` 声明进 `~/.config/noctalia/config.toml`：Noctalia 先读该目录的 `*.toml`、最后读界面写入的 `~/.local/state/noctalia/settings.toml`，因此声明默认值不会挡住在图形界面里修改，这与决策 1 的「DMS 拥有运行配置」并不冲突。niri 侧不再共用 DMS 的 `~/.config/niri/config.kdl`：本层声明 `~/.config/niri-noctalia/config.kdl`，并用 `systemd.user.services.niri` 的 drop-in 把 `NIRI_CONFIG` 指过去。`gtk.enable` 与 `qt.enable` 仍不启用，因为模板渲染出的应用配色文件必须保持可写。深浅色按日出日落自动切换：`theme.mode = "auto"` 配 `theme-auto.nix` 里的固定坐标（不联网、不出网到机房），壁纸图另由该文件的钩子跟随模式切换，因为 Noctalia 只翻转调色板，不会重新应用壁纸。细节见「noctalia-with-niri 桌面层」。
+10. **Noctalia 桌面层：外观声明式，niri 配置按会话隔离**：`modules/desktop/noctalia-with-niri/` 的 shell、登录器与模块都来自锁定 nixpkgs（`noctalia` 5.6.0 + `services.displayManager.dms-greeter`，后者因为它跑在 niri 里，而 `noctalia-greeter` 的 wlroots 合成器在这台 VM 上不可用），不新增 flake input。外观（头像、壁纸、配色与应用配色模板）由 `programs.noctalia.settings` 声明进 `~/.config/noctalia/config.toml`：Noctalia 先读该目录的 `*.toml`、最后读界面写入的 `~/.local/state/noctalia/settings.toml`，因此声明默认值不会挡住在图形界面里修改，这与决策 1 的「DMS 拥有运行配置」并不冲突。niri 侧不再共用 DMS 的 `~/.config/niri/config.kdl`：本层声明 `~/.config/niri-noctalia/config.kdl`，并用 `systemd.user.services.niri` 的 drop-in 把 `NIRI_CONFIG` 指过去。`gtk.enable` 与 `qt.enable` 仍不启用，因为模板渲染出的应用配色文件必须保持可写。深浅色按日出日落自动切换：`theme.mode = "auto"` 配 `theme-auto.nix` 里的固定坐标（不联网、不出网到机房），壁纸图另由该文件的钩子跟随模式切换，因为 Noctalia 只翻转调色板，不会重新应用壁纸。细节见「noctalia-with-niri 桌面层」。
 
 ## Niri 配置文件管理
 
@@ -65,7 +65,7 @@
 
 ### 组成与来源
 
-- shell：锁定 nixpkgs 里的 `noctalia` 5.2.1（C++ 写的 v5，不是 Quickshell 的 v4 `noctalia-shell`），cache.nixos.org 已缓存，不需要本地编译。
+- shell：锁定 nixpkgs 里的 `noctalia` 5.6.0（C++ 写的 v5，不是 Quickshell 的 v4 `noctalia-shell`），cache.nixos.org 已缓存，不需要本地编译。
 - 登录器：`services.displayManager.dms-greeter`（nixpkgs 自带模块，界面跑在 niri 里，并用 `configHome` 复用 `~/.config/DankMaterialShell` 的既有外观）。原本计划用 `noctalia-greeter`，但它自带的 wlroots 合成器在这台 VM 的 vmwgfx 上不可用，两次绕过均失败，原因与证据见 `MAINTENANCE.md`。
 - 两者都不新增 flake input。没有采用上游 flake 的 cachix 缓存：官方说明 `inputs.nixpkgs.follows` 会改变推导哈希、导致缓存失效，而缓存命中正是选 nixpkgs 版本的理由。
 
@@ -79,7 +79,9 @@ Noctalia 按目录读配置：`~/.config/noctalia/*.toml` 先读，界面写入�
 - 壁纸：`enabled` + `directory = "~/.local/share/wallpapers"`（`modules/home/defaults/theme.nix` 放置的深浅两张）。`wallpaper.default.path` 指向深色那张，但它只是首次启动的种子：实际显示哪张由 `theme-auto.nix` 的钩子按当前模式挑选（见下）。
 - 配色：`source = "wallpaper"` 加 `wallpaper_scheme = "m3-content"`，沿用 DMS 时期由壁纸生成调色板的方式；想固定调色板就改成 `source = "builtin"` 与调色板名。
 - **深浅色随日出日落自动切换**：`theme.mode = "auto"`，坐标由 `theme-auto.nix` 声明（见下）。`shell_mode` 默认 `follow`，所以状态栏、各应用配色模板与壁纸一起翻转。
-- 应用配色模板：`alacritty`、`kitty`、`ghostty`（对应 `terminal.nix` 声明的 include：三个模板的 apply 钩子检测到 include 已存在就不改配置，所以不会去写 HM 的只读符号链接）、`gtk3`、`gtk4`、`qt`、`kcolorscheme`。其中 `kcolorscheme` 的输出 `~/.local/share/color-schemes/noctalia.colors` 同时是 fcitx5 候选窗同步脚本的数据源（上游没有 fcitx5 模板，见下面的移植取舍表）。
+- 应用配色模板：`alacritty`、`ghostty`（对应 `terminal.nix` 声明的 include：这两个模板的 apply 钩子检测到 include 已存在就不改配置，所以不会去写 HM 的只读符号链接）、`gtk3`、`gtk4`、`qt`、`kcolorscheme`，以及本层自定义的 `kitty-colors`（kitty 的内置模板跑不了，见下条）。其中 `kcolorscheme` 的输出 `~/.local/share/color-schemes/noctalia.colors` 同时是 fcitx5 候选窗同步脚本的数据源（上游没有 fcitx5 模板，见下面的移植取舍表）。
+- **`niri` 内置模板仍不启用，改用等价的自定义模板**：内置模板除渲染 `noctalia.kdl` 外，还会往 DMS 独占的 `~/.config/niri/config.kdl` 追一行 include，切回 DMS 后会盖掉 DMS 自己的配色，且它的输出目录固定。本层把该模板的载荷复制为 `niri-palette.kdl`，声明为自定义模板 `niri-colors`（`input_path` 相对路径落在 `~/.config/noctalia/`，`output_path` 指向本层自己的 `~/.config/niri-noctalia/noctalia.kdl`），不带任何 hook。niri 的 focus-ring、窗口边框、tab-indicator 与 recent-windows 高亮因此跟随配色（默认值是 `#7fc8ff` / `#505050` / `#9b0000`，未同步时一眼可辨）。
+- **`kitty` 内置模板同样不启用，改用 `kitty-colors`**：它的 `apply.sh` 在检查任何东西之前先 `touch ~/.config/kitty/kitty.conf`，而该文件是 Home Manager 的只读符号链接，`set -e` 因此让钩子每次渲染都以 `权限不够` 退出（日志可见，主题文件也就不再更新）。本层把载荷复制为 `kitty-palette.conf`，声明为不带钩子的自定义模板 `kitty-colors`，输出到 `~/.config/kitty/themes/noctalia.conf`；include 本来由 `terminal.nix` 声明，因此只缺这一个文件。代价是失去上游钩子里的 `pkill -USR1 kitty`，换配色后运行中的窗口要等下一次配置重载才变色。细节与不选打补丁的理由见 `MAINTENANCE.md`。
 - **`niri` 内置模板仍不启用，改用等价的自定义模板**：内置模板除渲染 `noctalia.kdl` 外，还会往 DMS 独占的 `~/.config/niri/config.kdl` 追一行 include，切回 DMS 后会盖掉 DMS 自己的配色，且它的输出目录固定。本层把该模板的载荷复制为 `niri-palette.kdl`，声明为自定义模板 `niri-colors`（`input_path` 相对路径落在 `~/.config/noctalia/`，`output_path` 指向本层自己的 `~/.config/niri-noctalia/noctalia.kdl`），不带任何 hook。niri 的 focus-ring、窗口边框、tab-indicator 与 recent-windows 高亮因此跟随配色（默认值是 `#7fc8ff` / `#505050` / `#9b0000`，未同步时一眼可辨）。
 - **设置界面里挑过的外观与控件偏好**：状态栏（全透明、方角、无端边距、接触阴影、`media` 移到中部）、Dock（启用、自动隐藏、仅当前显示器、关闭占位、显示指示点）、热区（启用、左上角窗口切换器）、锁屏模糊桌面、Shell（Sarasa UI SC、秒级时间、面板玻璃质感、遥测跟随界面开启）、时钟/电池/媒体/网络四个控件的偏好，以及内置模板增补 `btop` 与 `starship`。这些是从 `settings.toml` 里按项筛出后固化的，筛法、刻意排除的运行时状态与边界见 `MAINTENANCE.md`；固化只对没有 `settings.toml` 的新设备生效。
 
@@ -173,6 +175,7 @@ Noctalia 按目录读配置：`~/.config/noctalia/*.toml` 先读，界面写入�
 | 蓝牙不可用 | `hardware.bluetooth.enable` |
 | 文件选择器走 GNOME | xdg-desktop-portal-kde + portals.conf |
 | 终端配色不跟随系统 | 主题引用单列于 `modules/desktop/<desktop-module>/terminal.nix`；终端程序、字体与通用偏好留在 `modules/home/defaults/terminal.nix`，由 Home Manager 合并两侧配置 |
+| kitty 主题不再随配色更新 | 内置 `kitty` 模板的 `apply.sh` 先 `touch` Home Manager 的只读 `~/.config/kitty/kitty.conf`，每次渲染都以 `权限不够` 退出；改为不带钩子的自定义模板 `kitty-colors` 渲染 `~/.config/kitty/themes/noctalia.conf`，include 仍由 `terminal.nix` 声明（见 `MAINTENANCE.md`） |
 | DMS 不随系统启动 | 从 niri spawn 切换到 systemd 管理 |
 | NVIDIA 驱动 | hardware.nvidia 配置 + Prime offload |
 | fcitx5 Wayland 警告 | `waylandFrontend = true` |

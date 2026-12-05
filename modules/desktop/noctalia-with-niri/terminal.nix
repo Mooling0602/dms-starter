@@ -9,11 +9,16 @@
 #   ~/.config/alacritty/themes/noctalia.toml  ([general] import)
 #   ~/.config/kitty/themes/noctalia.conf      (include themes/noctalia.conf)
 #   ~/.config/ghostty/themes/noctalia         (theme = noctalia)
-# The shipped apply.sh scripts skip that step and print a warning when another
-# config would be hidden or cannot be edited, and upstream documents that the
-# application config has to stay writable. Home Manager installs these configs
-# as read-only store symlinks, so the three settings below declare the same
-# include from the declarative side instead.
+# Alacritty and ghostty skip that step when the include is already there, and
+# print a warning when another config would be hidden, so their built-in
+# templates only have to write the theme file. Kitty's apply.sh is different: it
+# runs `touch` on ~/.config/kitty/kitty.conf before checking anything, which
+# aborts under `set -e` once Home Manager has installed that file as a read-only
+# store symlink. Kitty's theme file is therefore rendered by the layer's own
+# user template in default.nix, and its built-in template is left disabled.
+#
+# Upstream documents that the application config has to stay writable, so the
+# three settings below declare the include from the declarative side instead.
 #
 # Every file referenced here is generated at runtime by the shell (template IDs
 # alacritty, kitty and ghostty), so the paths cannot be resolved or checked by
