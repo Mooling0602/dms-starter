@@ -16,6 +16,7 @@ in
     ./defaults/wine.nix
     ./defaults/terminal.nix
     ./defaults/file-manager.nix
+    ./defaults/xdg.nix
     ./${username}/default.nix
     ./${username}/git.nix
     ./${username}/packages.nix
