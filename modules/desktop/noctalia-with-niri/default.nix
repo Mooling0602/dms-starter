@@ -249,7 +249,6 @@ in
 
       hot_corners = {
         enabled = true;
-        top_left.action = "window_switcher";
       };
 
       lockscreen.blurred_desktop = true;
