@@ -575,11 +575,11 @@
     "nvcfg": {
       "flake": false,
       "locked": {
-        "lastModified": 1796441002,
-        "narHash": "sha256-cSwgsmxoaIujU66AXpNhMY6HM/DEZ9isZEHGI2+fR4k=",
+        "lastModified": 1796442592,
+        "narHash": "sha256-431A6qBMc2VVSugKZqhnS44RT8PiszWhSBt6Kdv6wNU=",
         "owner": "Mooling0602",
         "repo": "NvCfg",
-        "rev": "51f30d793cc3d73b30b463ecf44e22afae8d6d3c",
+        "rev": "47913ec41095b3991dd05339c35fbbfa6cc47052",
         "type": "github"
       },
       "original": {
