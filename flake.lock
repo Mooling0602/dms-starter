@@ -258,11 +258,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796452210,
-        "narHash": "sha256-A+Mr/ts76xC8KMI8v+4aEv2J5DIlnO9BatZo60E8RqY=",
+        "lastModified": 1796458859,
+        "narHash": "sha256-9EyfdkzB09BrB/dgvC7EENA8OAXE6T5Ukl1CdZXTr5Y=",
         "owner": "ELY-Open-Source",
         "repo": "ElyOffice",
-        "rev": "1f915184b71d35d69f6a4ce460bb8a6f006288c0",
+        "rev": "c514a7bac35d1612c3cd2a4a997e4e51545b202a",
         "type": "github"
       },
       "original": {
@@ -412,11 +412,11 @@
         "systems": "systems_2"
       },
       "locked": {
-        "lastModified": 1796453527,
-        "narHash": "sha256-RR12a18HZ6b/k3Em4va1Vies3AZkvxypJ6WUi5P3S98=",
+        "lastModified": 1796457869,
+        "narHash": "sha256-qYqQHnui1zoi17ofQmYcxyAOKUhTFUATzX8083LXiN0=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "1d7bd3ecdb3f615682fcf5f715ccce165f29fa18",
+        "rev": "1d0d27de0d5df22d022daaf30e15f434621a86e4",
         "type": "github"
       },
       "original": {
@@ -491,11 +491,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796453539,
-        "narHash": "sha256-ArvWjABOjckVw9co2hJzf6cbLcSDAoeZzF6maJGqKZI=",
+        "lastModified": 1796458812,
+        "narHash": "sha256-3kYbE8XRtg6xWRi2AVHFnnmm43WwLHZQSStuW92vXpc=",
         "owner": "Mooling0602",
         "repo": "nix-packages",
-        "rev": "e69e0e5f34da2d7837640846ce726662be0fb28a",
+        "rev": "f69e26d3440da9419867ee34b8b4336755598294",
         "type": "github"
       },
       "original": {
