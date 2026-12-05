@@ -49,7 +49,7 @@
 
 9. **桌面专属的 Home Manager 配置由桌面层用 `home-manager.sharedModules` 挂载**：桌面无关的 HM 模块才放在全局接线模块 `modules/core.nix` 的 `home-manager.users.<name>.imports` 里（原位于 `flake.nix`，分拆后接线由 `modules/core.nix` 承接）。**禁止**把 DMS 生态的模块（`dms.homeModules.dank-material-shell`、`danksearch`、`dankcalendar`）或桌面专属的 `home.activation` 步骤写进 `modules/core.nix`，否则切换桌面后仍然生效（曾导致 KDE 下残留 `dms.service`、`dsearch.service`、`fcitx5-dms-theme-sync` 及 `restoreDesktopConfig` 激活步骤）。系统层模块经 `specialArgs` 拿到 `inputs`，可直接引用自己桌面所需的 input，无需在 `modules/core.nix` 为该桌面加 overlay 或 `extraSpecialArgs`。
 
-10. **Noctalia 桌面层：外观声明式，niri 配置按会话隔离**：`modules/desktop/noctalia-with-niri/` 的 shell、登录器与模块都来自锁定 nixpkgs（`noctalia` 5.6.0 + `services.displayManager.dms-greeter`，后者因为它跑在 niri 里，而 `noctalia-greeter` 的 wlroots 合成器在这台 VM 上不可用），不新增 flake input。外观（头像、壁纸、配色与应用配色模板）由 `programs.noctalia.settings` 声明进 `~/.config/noctalia/config.toml`：Noctalia 先读该目录的 `*.toml`、最后读界面写入的 `~/.local/state/noctalia/settings.toml`，因此声明默认值不会挡住在图形界面里修改，这与决策 1 的「DMS 拥有运行配置」并不冲突。niri 侧不再共用 DMS 的 `~/.config/niri/config.kdl`：本层声明 `~/.config/niri-noctalia/config.kdl`，并用 `systemd.user.services.niri` 的 drop-in 把 `NIRI_CONFIG` 指过去。`gtk.enable` 与 `qt.enable` 仍不启用，因为模板渲染出的应用配色文件必须保持可写。深浅色按日出日落自动切换：`theme.mode = "auto"` 配 `theme-auto.nix` 里的固定坐标（不联网、不出网到机房），壁纸图另由该文件的钩子跟随模式切换，因为 Noctalia 只翻转调色板，不会重新应用壁纸。细节见「noctalia-with-niri 桌面层」。
+10. **Noctalia 桌面层：外观声明式，niri 配置按会话隔离**：`modules/desktop/noctalia-with-niri/` 的 shell、登录器与模块都来自锁定 nixpkgs（`noctalia` 5.6.0 + `services.displayManager.dux-greeter`，后者因为它跑在 niri 里，而 `noctalia-greeter` 的 wlroots 合成器在这台 VM 上不可用），不新增 flake input。外观（头像、壁纸、配色与应用配色模板）由 `programs.noctalia.settings` 声明进 `~/.config/noctalia/config.toml`：Noctalia 先读该目录的 `*.toml`、最后读界面写入的 `~/.local/state/noctalia/settings.toml`，因此声明默认值不会挡住在图形界面里修改，这与决策 1 的「DMS 拥有运行配置」并不冲突。niri 侧不再共用 DMS 的 `~/.config/niri/config.kdl`：本层声明 `~/.config/niri-noctalia/config.kdl`，并用 `systemd.user.services.niri` 的 drop-in 把 `NIRI_CONFIG` 指过去。`gtk.enable` 与 `qt.enable` 仍不启用，因为模板渲染出的应用配色文件必须保持可写。深浅色按日出日落自动切换：`theme.mode = "auto"` 配 `theme-auto.nix` 里的固定坐标（不联网、不出网到机房），壁纸图另由该文件的钩子跟随模式切换，因为 Noctalia 只翻转调色板，不会重新应用壁纸。细节见「noctalia-with-niri 桌面层」。
 
 ## Niri 配置文件管理
 
@@ -66,7 +66,7 @@
 ### 组成与来源
 
 - shell：锁定 nixpkgs 里的 `noctalia` 5.6.0（C++ 写的 v5，不是 Quickshell 的 v4 `noctalia-shell`），cache.nixos.org 已缓存，不需要本地编译。
-- 登录器：`services.displayManager.dms-greeter`（nixpkgs 自带模块，界面跑在 niri 里，并用 `configHome` 复用 `~/.config/DankMaterialShell` 的既有外观）。原本计划用 `noctalia-greeter`，但它自带的 wlroots 合成器在这台 VM 的 vmwgfx 上不可用，两次绕过均失败，原因与证据见 `MAINTENANCE.md`。
+- 登录器：`services.displayManager.dux-greeter`（nixpkgs 自带模块，界面跑在 niri 里，并用 `configHome` 复用 `~/.config/DankMaterialShell` 的既有外观）。原本计划用 `noctalia-greeter`，但它自带的 wlroots 合成器在这台 VM 的 vmwgfx 上不可用，两次绕过均失败，原因与证据见 `MAINTENANCE.md`。
 - 两者都不新增 flake input。没有采用上游 flake 的 cachix 缓存：官方说明 `inputs.nixpkgs.follows` 会改变推导哈希、导致缓存失效，而缓存命中正是选 nixpkgs 版本的理由。
 
 ### 配置分层与外观
@@ -104,7 +104,7 @@ Noctalia 按目录读配置：`~/.config/noctalia/*.toml` 先读，界面写入�
 
 - shell 由 `programs.noctalia.systemd.enable` 的用户服务拉起，target 是 `graphical-session.target`（niri 会话会启动它），所以不需要 niri 的 `spawn-at-startup`：niri 配置之所以声明式，是为了配置隔离，不是因为启动 shell。
 - 锁屏走 PAM 的 `login` 服务，没有独立的 PAM service 可挂钩。`modules/optional/howdy.nix` 出于解锁 GNOME Keyring 的考虑在 `login` 上禁用了 Howdy，因此 Noctalia 的锁屏一律要求密码；恢复人脸认证会连带影响 greeter。
-- **登录器不能用 noctalia-greeter**：它自带的 wlroots 合成器无法在 VMware vmwgfx 上处理客户端 dmabuf 缓冲（对 GBM 已关闭的 GEM handle 重复 close，vmwgfx 返回 `EINVAL`），合成器随后向客户端报协议错误、greeter 退出而 greetd 不重试，表现为黑屏；两次绕过（扫描输出与修饰符开关、pixman 加软件 GL）都无效。现改用 `dms-greeter`（界面跑在 niri 里，niri 基于 smithay，在这台 GPU 上正常），并保留 `getty@tty2` 作逃生通道：模板实例单元必须同时声明 `wantedBy = [ "getty.target" ]`，只设 `enable` 不会启动。详见 `MAINTENANCE.md`。
+- **登录器不能用 noctalia-greeter**：它自带的 wlroots 合成器无法在 VMware vmwgfx 上处理客户端 dmabuf 缓冲（对 GBM 已关闭的 GEM handle 重复 close，vmwgfx 返回 `EINVAL`），合成器随后向客户端报协议错误、greeter 退出而 greetd 不重试，表现为黑屏；两次绕过（扫描输出与修饰符开关、pixman 加软件 GL）都无效。现改用 `dux-greeter`（界面跑在 niri 里，niri 基于 smithay，在这台 GPU 上正常），并保留 `getty@tty2` 作逃生通道：模板实例单元必须同时声明 `wantedBy = [ "getty.target" ]`，只设 `enable` 不会启动。详见 `MAINTENANCE.md`。
 
 ### niri 配置隔离
 
@@ -137,7 +137,7 @@ Noctalia 按目录读配置：`~/.config/noctalia/*.toml` 先读，界面写入�
 | `keyboard-backlight-sync.nix` | 移植：同样改读 `noctalia.colors`，单元换名为 `noctalia-keyboard-backlight-sync`；与 fcitx 那条不同，它仍是**系统级**单元，因为 `rgb:kbd_backlight/multi_intensity` 是 `root:root 0644`，而 `brightnessctl` 走的 logind 接口只管亮度不带颜色，详见 `MAINTENANCE.md`。 |
 | `backup.nix` 的 DMS/Niri 快照自动恢复 | 未移植，见下方缺口。 |
 | `security.pam.services.dankshell` 与 Howdy 联动 | 不需要。Noctalia 走 PAM 的 `login` 服务，理由见上。 |
-| `services.displayManager.dms-greeter` 与用户的 `dms-greeter` 组 | 保留：它是这台 VM 上唯一能用的登录器（跑在 niri 里），并用 `configHome` 复用 DankMaterialShell 外观；`noctalia-greeter` 不可用，原因见缺口与 `MAINTENANCE.md`。 |
+| `services.displayManager.dux-greeter` 与用户的 `dms-greeter` 组 | 保留：它是这台 VM 上唯一能用的登录器（跑在 niri 里），并用 `configHome` 复用 DankMaterialShell 外观；`noctalia-greeter` 不可用，原因见缺口与 `MAINTENANCE.md`。 |
 | `system.nix` 的 gpu-screen-recorder polkit 规则 | 在本层复制一份（内容与 DMS 层一致）。每个主机只加载一个桌面实现，两份规则不会同时生效；放在本层可以让规则随桌面一起消失，而不是泄漏给所有桌面。 |
 
 ### 尚未处理的缺口
@@ -159,7 +159,8 @@ Noctalia 按目录读配置：`~/.config/noctalia/*.toml` 先读，界面写入�
 | Qt 应用 DMS 启动时 env 错误 | systemd.user.sessionVariables 写入 environment.d |
 | Qt 标题栏风格 | `QT_WAYLAND_DECORATION=ssd` 与 `QT_WAYLAND_DISABLE_WINDOWDECORATION=1`，让 niri 提供 SSD |
 | Dolphin 右键"打开方式"无应用 | `applications.menu` symlink |
-| Greeter 不跟随桌面主题 | `services.displayManager.dms-greeter.configHome = "/home/${config.my.username}"` |
+| Greeter 不跟随桌面主题 | `services.displayManager.dux-greeter.configHome = "/home/${config.my.username}"` |
+| 登录界面控件显示 M3 基线紫、配色不跟桌面 | 调色板改用 `noctalia theme`（与桌面同一实现，scheme 读 `theme.wallpaper_scheme`），并在登录器的 `settings.json` 里声明 `currentThemeName = "dynamic"`（默认是 `purple`，此时根本不读调色板；见 `MAINTENANCE.md`） |
 | 切到 Noctalia 后图形授权弹不出认证框 | 开启 Noctalia 自带的 polkit 代理（`shell.polkit_agent = true`） |
 | 免密录屏规则因缺 `pkexec` 而空转 | 共享系统模块 `modules/system/polkit.nix` 打开 `security.polkit.enablePkexecWrapper`，恢复 gsr 的提权链路（见 `MAINTENANCE.md`） |
 | fcitx5 候选窗不跟随 Noctalia 配色 | 本层移植 DMS 的同步脚本，数据源换成本层 `kcolorscheme` 模板的输出 `~/.local/share/color-schemes/noctalia.colors`（上游没有 fcitx5 模板） |

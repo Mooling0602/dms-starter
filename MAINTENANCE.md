@@ -341,7 +341,7 @@
 ### SSH 密钥口令存放在 login keyring 并随登录加载
 
 - **位置：** `modules/home/defaults/ssh.nix`：`ssh-add-keyring` 用户单元、`ssh-keyring-askpass` 与 `ssh-keyring-store` 两个脚本。密钥本身仍是 `~/.ssh/key_<host>`，`services.ssh-agent` 保持不变。
-- **影响：** Home Manager 的 `services.ssh-agent` 起的是纯内存的 OpenSSH agent，`SSH_AUTH_SOCK` 指向 `$XDG_RUNTIME_DIR/ssh-agent`，每个会话都是空的，带口令的密钥因此只能每次手输。当时本机还在跑 `gcr-ssh-agent`（`services.gnome.gcr-ssh-agent.enable` 默认跟随 `services.gnome.gnome-keyring.enable`），它在 `$XDG_RUNTIME_DIR/gcr/ssh` 后面又拉起一个 OpenSSH agent（`$XDG_RUNTIME_DIR/gcr/.ssh`），但实测并不把密钥写进 login keyring：`org.freedesktop.secrets` 里没有 ssh 条目，`login.keyring` 也不被改写，所以把 `SSH_AUTH_SOCK` 指过去仍然要重新输入口令。login keyring 本身在图形登录时就已解锁（`Locked = false`），因为 `dms-greeter` 的 PAM 栈带了 keyring 钩子，这一环没有问题。改用 oo7 之后 `gcr-ssh-agent` 已随 `services.gnome.gnome-keyring.enable = false` 消失，这段是当时的背景，见「密钥服务改用 oo7 替代 gnome-keyring」。
+- **影响：** Home Manager 的 `services.ssh-agent` 起的是纯内存的 OpenSSH agent，`SSH_AUTH_SOCK` 指向 `$XDG_RUNTIME_DIR/ssh-agent`，每个会话都是空的，带口令的密钥因此只能每次手输。当时本机还在跑 `gcr-ssh-agent`（`services.gnome.gcr-ssh-agent.enable` 默认跟随 `services.gnome.gnome-keyring.enable`），它在 `$XDG_RUNTIME_DIR/gcr/ssh` 后面又拉起一个 OpenSSH agent（`$XDG_RUNTIME_DIR/gcr/.ssh`），但实测并不把密钥写进 login keyring：`org.freedesktop.secrets` 里没有 ssh 条目，`login.keyring` 也不被改写，所以把 `SSH_AUTH_SOCK` 指过去仍然要重新输入口令。login keyring 本身在图形登录时就已解锁（`Locked = false`），因为 `dux-greeter` 的 PAM 栈带了 keyring 钩子，这一环没有问题。改用 oo7 之后 `gcr-ssh-agent` 已随 `services.gnome.gnome-keyring.enable = false` 消失，这段是当时的背景，见「密钥服务改用 oo7 替代 gnome-keyring」。
 - **当前处理：** 保留 OpenSSH agent，新增 oneshot 单元 `ssh-add-keyring`（`Requires`/`After` `ssh-agent.service`，`Environment=SSH_AUTH_SOCK=%t/ssh-agent`，`WantedBy=default.target`），在登录后把 `~/.ssh/key_*` 逐个 `ssh-add` 进 agent。口令来源是 login keyring 里的 `secret-tool` 条目（属性 `service=ssh-key`、`key=<文件名>`）；ssh-add 只拿到提示文字、拿不到文件名，所以由循环经 `SSH_ADD_KEY_NAME` 传，askpass 脚本据此查询，配合 `SSH_ASKPASS_REQUIRE=force` 全程无交互。单次查询限时 10 秒，查不到只打印一行并跳过，单元仍然成功；已加载的密钥按 `.pub` 指纹跳过，重复激活不会堆叠重复身份。第一次存口令用 `ssh-keyring-store <文件名>`，它从终端读取后写入 keyring。
 - **为何不换 `gcr-ssh-agent`：** 理由见上：实测不持久化，而且它已给每个会话多加一个 agent 进程。
 - **上游：** OpenSSH `ssh-add` 的 `SSH_ASKPASS` 与 `SSH_ASKPASS_REQUIRE`；`libsecret` 的 `secret-tool`；nixpkgs 的 `services.gnome.gcr-ssh-agent` 模块。
@@ -513,14 +513,26 @@
 
 ### 登录器不能用 noctalia-greeter（wlroots 处理不了 vmwgfx 的 dmabuf 缓冲）
 
-- **位置：** `modules/desktop/noctalia-with-niri/greeter.nix`：选用 nixpkgs 自带的 `services.displayManager.dms-greeter`（`compositor.name = "niri"`），并用 `configHome` 复用 `~/.config/DankMaterialShell` 里既有的外观；同文件另启用 `getty@tty2` 作为逃生通道。
+- **位置：** `modules/desktop/noctalia-with-niri/greeter.nix`：选用 nixpkgs 自带的 `services.displayManager.dux-greeter`（`compositor.name = "niri"`），并用 `configHome` 复用 `~/.config/DankMaterialShell` 里既有的外观；同文件另启用 `getty@tty2` 作为逃生通道。
 - **影响：** noctalia-greeter 自带 `noctalia-greeter-compositor`（wlroots 0.20.2）。在 VMware 的 vmwgfx + SVGA3D 上它无法妥善处理 greeter 客户端交来的 dmabuf 缓冲：`close_all_bo_handles()`（`backend/drm/fb.c:107`）对 GBM 已关闭的 GEM handle 再关一次，vmwgfx 返回 `EINVAL`（日志为 `drmCloseBufferHandle failed: Invalid argument` 与 `[types/wlr_linux_dmabuf_v1.c:223] Failed to close buffer handle for plane 0`），随后合成器主动向客户端报协议错误（greeter 侧 `Wayland dispatch_pending failed: protocol error 7`），greeter 退出，greetd 报 `greeter exited without creating a session` 且**不重试**，表现为开机日志滚完后黑屏。
 - **两次绕过均失败（记录以免重走）：** 第一版导出 `WLR_SCENE_DISABLE_DIRECT_SCANOUT`、`WLR_DRM_NO_MODIFIERS`、`WLR_NO_HARDWARE_CURSORS`（三个名字逐个核对存在于 `libwlroots-0.20.2`），它们碰不到客户端缓冲导入，仍复现；第二版让两侧都离开 dmabuf（合成器 `WLR_RENDERER=pixman`、客户端 `LIBGL_ALWAYS_SOFTWARE=1`），同样复现。因此不再在该合成器上尝试。
-- **当前处理：** 改用 `dms-greeter`。它把界面跑在 **niri** 里，而 niri 基于 smithay 而非 wlroots，在这台 GPU 上正常（世代 27 的 DMS 会话即为长期证据）；`configHome` 指向用户家目录后，登录界面直接读现有的 `~/.config/DankMaterialShell/settings.json`、`~/.local/state/DankMaterialShell/session.json` 与 `~/.cache/DankMaterialShell/dms-colors.json`，外观与既有配置一致。Noctalia 会话本身不受影响。
+- **当前处理：** 改用 `dux-greeter`。它把界面跑在 **niri** 里，而 niri 基于 smithay 而非 wlroots，在这台 GPU 上正常（世代 27 的 DMS 会话即为长期证据）；`configHome` 指向用户家目录后，登录界面直接读现有的 `~/.config/DankMaterialShell/settings.json`、`~/.local/state/DankMaterialShell/session.json` 与 `~/.cache/DankMaterialShell/dms-colors.json`，外观与既有配置一致。Noctalia 会话本身不受影响。
 - **逃生通道：** 默认只在 tty1 起 getty，而 tty1 归 greetd，登录界面出问题时没有控制台可登录，因此启用 `getty@tty2`。注意**仅设 `enable = true` 不够**：NixOS 生成的模板实例单元没有 `[Install]` 段，`getty.target.wants/` 下不会出现链接，systemd 从不启动它（世代 29 实测如此）；必须同时声明 `wantedBy = [ "getty.target" ]`（世代 30 起已在 etc 中确认链接存在）。
 - **上游：** [noctalia-greeter](https://github.com/noctalia-dev/noctalia-greeter)（自带合成器 1.6.0）、wlroots 0.20.2、Mesa 的 `drmCloseBufferHandle`（[wlroots#3234](https://github.com/swaywm/wlroots/issues/3234) 即引入该调用的改动）。上游未见 VMware 报告，同类症状只有 [#149](https://github.com/noctalia-dev/noctalia-greeter/issues/149)。
-- **移除条件：** noctalia-greeter 或 wlroots 能在 vmwgfx 上正常导入客户端缓冲（启动日志不再出现上述两条错误且登录界面可用），即可改回 `services.displayManager.noctalia-greeter` 并删掉本层的 dms-greeter 接线；届时若已不需要 DMS 生态，`dms-greeter` 亦可一并移除。`getty@tty2` 可在登录界面不再脆弱后移除。
+- **移除条件：** noctalia-greeter 或 wlroots 能在 vmwgfx 上正常导入客户端缓冲（启动日志不再出现上述两条错误且登录界面可用），即可改回 `services.displayManager.noctalia-greeter` 并删掉本层的 dux-greeter 接线；届时若已不需要 DMS 生态，它亦可一并移除。`getty@tty2` 可在登录界面不再脆弱后移除。
 - **复查方法：** 重启后确认登录界面出现，`journalctl -b | grep -E "dms-greeter|greeter exited"` 无异常，`systemctl is-active getty@tty2` 为 active。仍黑屏时 Ctrl+Alt+F2 登录 tty2，跑 `~/check.sh`，或直接 `niri-session` 进入桌面。
+
+### 登录界面的调色板与控件由 greeter-appearance.nix 提供
+
+- **位置：** `modules/desktop/noctalia-with-niri/greeter-appearance.nix`：`colors.json` 调色板、`settings.json` 控件表、`/var/lib/dms-greeter/users/<user>/profile.jpg` 图标，以及 `greetd-sync-mode` 单元。
+- **影响：** dux-greeter 读的是登录瞬间的快照。`/var/lib/dms-greeter/` 下的 `colors.json`、`session.json`、`settings.json` 都由 greetd 的 `preStart` 从用户家目录拷来（`~/.cache/DankMaterialShell/dms-colors.json`、`~/.local/state/DankMaterialShell/session.json`，以及 `configHome` 下同样位置的 DMS 文件）。没有这些文件时登录器用自己的默认值：没有壁纸、没有电源按钮、配色是 M3 基线紫。
+- **调色板的来源：** 原先用 matugen 从两张壁纸各生成一半，而 matugen 与 Noctalia 是两套 Material 3 实现，对浅色壁纸挑了不同色簇：`--prefer darkness` 恰好复现了 Noctalia 的深色结果（`#bcc2ff`），浅色却给出 `#006a65`，桌面渲染的是 `#276561`，登录界面的强调色因此明显不同。现在改用 `noctalia theme <壁纸> --scheme <theme.wallpaper_scheme> --light|--dark`，与桌面同一实现，数值一致（浅色 `primary #276561`、`background #f8faf8`）；Noctalia 输出的 74 个角色覆盖了登录器读的 30 个，所以不再挑角色。
+- **必须声明 `currentThemeName = "dynamic"`：** 登录器只在主题为 `dynamic` 时加载 `colors.json`（`quickshell/Common/Theme.qml` 的 `applyGreeterTheme()` 在 `themeName !== dynamic` 时直接返回），而 `dux-qml-common` 的 `SharedSettingsSpec.js` 把该键默认成 `"purple"`。只放调色板文件而不声明这个键，登录界面会一直用 M3 基线紫（`#6750A4` / `#D0BCFF`），看上去像「调色板没有生效」。
+- **生效时机：** `preStart` 只在 greetd 服务启动时执行，所以调色板或 `session.json` 的改动要等下一次登录器启动（注销或重启）才体现，`nixos-rebuild switch` 不会刷新 `/var/lib/dms-greeter/`。排查时先看该目录的时间戳，再怀疑配置。
+- **已知边界：** 在图形设置里改 `wallpaper_scheme`（写入 `~/.local/state/noctalia/settings.toml`）不会改变登录界面，因为该值在构建期就被读定；要两边一致只能改 `modules/desktop/noctalia-with-niri/default.nix` 后重建。
+- **上游：** [duxlabs-dev/dux-greeter](https://github.com/duxlabs-dev/dux-greeter)（`quickshell/Common/Theme.qml`、`core/internal/launcher/launcher.go` 里的 `DMS_GREET_CFG_DIR`）、[dux-qml-common](https://github.com/duxlabs-dev/dux-qml-common)（`DCommon/Common/settings/SharedSettingsSpec.js`）。
+- **移除条件：** dux-greeter 或 DMS 侧自己能按当前壁纸与 scheme 生成登录界面配色时，可删掉 `colors.json` 这两条生成逻辑；若换回 DMS 的登录器，则整份 `greeter-appearance.nix` 一并移除。
+- **复查方法：** `python3 -c 'import json;print(json.load(open("/var/lib/dms-greeter/colors.json"))["colors"]["light"]["primary"])'` 应等于 `~/.config/gtk-4.0/noctalia.css` 里的 `accent_bg_color`；`grep -o '"currentThemeName":[^,]*' /var/lib/dms-greeter/settings.json` 应为 `"dynamic"`；`ls -l /var/lib/dms-greeter/` 的时间戳应晚于最近一次登录器启动。
 
 ### setuid 的 `pkexec` wrapper（nixpkgs 默认关闭）
 

@@ -53,7 +53,7 @@ in
     inputs.dankcalendar.homeModules.dank-calendar
   ];
 
-  services.displayManager.dms-greeter = {
+  services.displayManager.dux-greeter = {
     enable = true;
     compositor.name = "niri";
     configHome = "/home/${config.my.username}";

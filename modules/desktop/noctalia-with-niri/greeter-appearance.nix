@@ -3,10 +3,10 @@
 # System module, imported by system.nix next to greeter.nix: what the login
 # screen looks like, and which of the two modes it opens in.
 #
-# Two gaps this closes, both consequences of dms-greeter reading a snapshot of
+# Two gaps this closes, both consequences of dux-greeter reading a snapshot of
 # state that only the logged-in desktop ever updates:
 #
-# 1. No palette. dms-greeter reads /var/lib/dms-greeter/colors.json and resolves
+# 1. No palette. dux-greeter reads /var/lib/dms-greeter/colors.json and resolves
 #    colors[isLightMode ? "light" : "dark"]; nothing in this configuration
 #    produced that file, so the login screen fell back to its hardcoded blue.
 #
@@ -17,12 +17,19 @@
 #    screen comes back in its light appearance. The greeter has no clock-based
 #    fallback of its own; it reads isLightMode verbatim.
 #
-# The palette is derived from the two wallpapers with matugen. Both wallpapers
-# are declared in modules/home/defaults/theme.nix from this repository's own
-# assets, so the result is a pure function of files Nix already has: it is built
-# as a store path, which means it cannot be stale. A single matugen pass cannot
-# produce both halves, because the light and dark wallpapers are different
-# pictures, so the palette is derived twice.
+# The palette comes from Noctalia's own generator, run on each wallpaper. Both
+# wallpapers are declared in modules/home/defaults/theme.nix from this
+# repository's own assets, so the result is a pure function of files Nix
+# already has: it is built as a store path, which means it cannot be stale. A
+# single pass cannot produce both halves, because the light and dark wallpapers
+# are different pictures, so the palette is generated twice.
+#
+# Using the same implementation as the desktop is the point: matugen and
+# Noctalia run separate Material 3 generators, and on the light wallpaper they
+# pick different clusters. Feeding matugen the light image with --prefer
+# darkness happened to reproduce Noctalia's dark result (#bcc2ff) but still
+# reported #006a65 where Noctalia renders #276561, which left the light login
+# screen with a visibly different accent from the desktop.
 #
 # The mode depends on the clock, so it cannot be built; a oneshot service runs
 # before greetd and rewrites the fields the greeter reads. It edits the *source*
@@ -42,6 +49,13 @@
 # disabled, so the login screen offers no way to shut down. The module declares
 # that list with the power widget enabled, and puts the account picture where the
 # greeter looks for it, since it runs as dms-greeter and cannot read a 0700 home.
+#
+# settings.json also has to name the theme, which is the part that is easy to
+# miss: the greeter only loads colors.json while currentThemeName is "dynamic"
+# (Theme.qml returns early otherwise), and the spec default is the stock
+# "purple" theme. A correct palette on disk with no such key looks exactly like
+# a palette that is being ignored, because the widgets keep their M3 baseline
+# purple.
 
 let
   user = config.my.username;
@@ -54,81 +68,24 @@ let
   lightWallpaper = ../../../assets/wallpaper-light-kokomi.png;
   darkWallpaper = ../../../assets/wallpaper-dark-cyrene.png;
 
-  # dms-greeter calls getMatugenColor() for exactly these roles. Anything absent
-  # falls back to the greeter's hardcoded blue, so the list is kept exact.
-  roles = [
-    "background"
-    "on_background"
-    "primary"
-    "on_primary"
-    "primary_container"
-    "secondary"
-    "surface"
-    "surface_variant"
-    "on_surface_variant"
-    "surface_container"
-    "surface_container_high"
-    "surface_tint"
-    "outline"
-  ];
+  # The scheme has to be the one the desktop generates its own palette with, so
+  # it is read back from the settings declared by this layer instead of being
+  # repeated here.
+  scheme = config.home-manager.users.${user}.programs.noctalia.settings.theme.wallpaper_scheme;
 
-  # One half of colors.json. `mode` becomes the outer key the greeter indexes by.
-  # Written with writeText rather than substituted into the build script:
-  # substitute() would treat the {{ }} matugen placeholders as shell variables.
-  paletteTemplate = mode:
-    pkgs.writeText "dms-greeter-colors-template-${mode}.json" ''
-      {
-        "colors": {
-          "${mode}": {
-      ${lib.concatStringsSep ",\n" (
-        map (role: ''        "${role}": "{{ colors.${role}.default.hex }}"'') roles
-      )}
-          }
-        }
-      }
+  # One half of colors.json: whatever Noctalia's generator emits for that mode.
+  # It already covers every role the greeter reads, so nothing is filtered out
+  # here: a dropped role would silently fall back to the greeter's own default.
+  paletteFor =
+    mode: image: variant:
+    pkgs.runCommand "dux-greeter-palette-${mode}.json" { } ''
+      ${lib.getExe pkgs.noctalia} theme ${image} --scheme ${scheme} ${variant} -o $out
     '';
 
-  # matugen derives a Material 3 scheme from an image; -m selects which half of
-  # the scheme to emit, and each pass is fed the wallpaper that mode displays.
-  palette = pkgs.runCommand "dms-greeter-colors.json" { nativeBuildInputs = [ pkgs.matugen pkgs.jq ]; } ''
-    mkdir -p work
-    # matugen writes its cache under $HOME, which is /homeless-shelter in the
-    # sandbox and therefore unwritable.
-    export HOME=$PWD
-
-    run() {
-      mode=$1
-      image=$2
-      tpl=$3
-      cat > "work/config-$mode.toml" <<EOF
-    [config]
-    version_check = false
-    caching = false
-
-    [templates.greeter]
-    input_path = "$tpl"
-    output_path = "$PWD/work/$mode.json"
-    EOF
-      # --prefer darkness is what matches the desktop: matugen and Noctalia run
-      # separate Material 3 implementations, so without a shared seed strategy
-      # they pick different clusters from the same image. Feeding the light
-      # wallpaper with a fallback colour biased towards the character's costume
-      # (under a quarter of the frame) produced a red primary where Noctalia
-      # reports teal. darkness reads the backdrop, which is the bulk of both
-      # wallpapers, and reproduces Noctalia's result exactly: #bcc2ff on the dark
-      # image, and the same hue on the light one.
-      #
-      # The fallback colour stays because matugen refuses to run without a
-      # preference when no terminal is attached; it is only a last resort now.
-      ${lib.getExe pkgs.matugen} image "$image" -m "$mode" \
-        -c "work/config-$mode.toml" \
-        --prefer darkness --fallback-color "#ffbf9b"
-    }
-
-    run light ${lightWallpaper} ${paletteTemplate "light"}
-    run dark ${darkWallpaper} ${paletteTemplate "dark"}
-
-    jq -s '.[0] * .[1]' work/light.json work/dark.json > $out
+  palette = pkgs.runCommand "dux-greeter-colors.json" { nativeBuildInputs = [ pkgs.jq ]; } ''
+    jq -n --slurpfile light ${paletteFor "light" lightWallpaper "--light"} \
+          --slurpfile dark ${paletteFor "dark" darkWallpaper "--dark"} \
+      '{colors: {light: $light[0], dark: $dark[0]}}' > $out
   '';
 
   # Stamped with the shared coordinates so the login screen and Noctalia's own
@@ -217,9 +174,14 @@ let
   # keeps the base name, so the file has to be called settings.json in the store
   # itself. writeText names the whole store path after the file, hence the extra
   # directory around it.
-  greeterSettings = pkgs.runCommand "dms-greeter-settings" { } ''
+  greeterSettings = pkgs.runCommand "dux-greeter-settings" { } ''
     mkdir -p $out
     cp ${pkgs.writeText "settings.json" (builtins.toJSON {
+      # colors.json is only read while the theme is "dynamic"; the spec default
+      # is the stock "purple" theme, which is what the login screen showed even
+      # with a correct palette on disk.
+      currentThemeName = "dynamic";
+
       greeterWidgetInstances = [
         (widget "lock_clock" "desktopClock" true {
           style = "expressive";
