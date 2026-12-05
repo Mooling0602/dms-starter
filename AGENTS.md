@@ -178,6 +178,7 @@ Noctalia 按目录读配置：`~/.config/noctalia/*.toml` 先读，界面写入�
 | kitty 主题不再随配色更新 | 内置 `kitty` 模板的 `apply.sh` 先 `touch` Home Manager 的只读 `~/.config/kitty/kitty.conf`，每次渲染都以 `权限不够` 退出；改为不带钩子的自定义模板 `kitty-colors` 渲染 `~/.config/kitty/themes/noctalia.conf`，include 仍由 `terminal.nix` 声明（见 `MAINTENANCE.md`） |
 | nvim 面板底色不跟随 Noctalia 配色 | 社区 `neovim` 模板会让 base16-nvim 顶掉 base46，改为自定义模板 `nvim-palette` 输出 m3 角色表，NvCfg 取 `surface` 经 `theme_set_bg` 重算背景（见 `MAINTENANCE.md`） |
 | SSH 密钥每次登录都要手输口令 | 保留 OpenSSH agent，新增 `ssh-add-keyring` 单元在登录后从 login keyring 取口令装填；`gcr-ssh-agent` 实测不持久化，见 `MAINTENANCE.md` |
+| 密钥服务沿用 gnome-keyring 且被 nixpkgs 默认值重新打开 | 改用 oo7：`modules/system/keyring.nix` 显式关掉 gnome-keyring（`programs.niri` 用 `mkDefault` 打开它），并用 `lib.mkForce` 把 niri 的 Secret 门户指向 `oo7-portal`（见 `MAINTENANCE.md`） |
 | DMS 不随系统启动 | 从 niri spawn 切换到 systemd 管理 |
 | NVIDIA 驱动 | hardware.nvidia 配置 + Prime offload |
 | fcitx5 Wayland 警告 | `waylandFrontend = true` |

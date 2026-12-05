@@ -341,12 +341,23 @@
 ### SSH 密钥口令存放在 login keyring 并随登录加载
 
 - **位置：** `modules/home/defaults/ssh.nix`：`ssh-add-keyring` 用户单元、`ssh-keyring-askpass` 与 `ssh-keyring-store` 两个脚本。密钥本身仍是 `~/.ssh/key_<host>`，`services.ssh-agent` 保持不变。
-- **影响：** Home Manager 的 `services.ssh-agent` 起的是纯内存的 OpenSSH agent，`SSH_AUTH_SOCK` 指向 `$XDG_RUNTIME_DIR/ssh-agent`，每个会话都是空的，带口令的密钥因此只能每次手输。本机同时还在跑 `gcr-ssh-agent`（`services.gnome.gcr-ssh-agent.enable` 默认跟随 `services.gnome.gnome-keyring.enable`），它在 `$XDG_RUNTIME_DIR/gcr/ssh` 后面又拉起一个 OpenSSH agent（`$XDG_RUNTIME_DIR/gcr/.ssh`），但实测并不把密钥写进 login keyring：`org.freedesktop.secrets` 里没有 ssh 条目，`login.keyring` 也不被改写，所以把 `SSH_AUTH_SOCK` 指过去仍然要重新输入口令。login keyring 本身在图形登录时就已解锁（`Locked = false`），因为 `dms-greeter` 的 PAM 栈带了 keyring 钩子，这一环没有问题。
+- **影响：** Home Manager 的 `services.ssh-agent` 起的是纯内存的 OpenSSH agent，`SSH_AUTH_SOCK` 指向 `$XDG_RUNTIME_DIR/ssh-agent`，每个会话都是空的，带口令的密钥因此只能每次手输。当时本机还在跑 `gcr-ssh-agent`（`services.gnome.gcr-ssh-agent.enable` 默认跟随 `services.gnome.gnome-keyring.enable`），它在 `$XDG_RUNTIME_DIR/gcr/ssh` 后面又拉起一个 OpenSSH agent（`$XDG_RUNTIME_DIR/gcr/.ssh`），但实测并不把密钥写进 login keyring：`org.freedesktop.secrets` 里没有 ssh 条目，`login.keyring` 也不被改写，所以把 `SSH_AUTH_SOCK` 指过去仍然要重新输入口令。login keyring 本身在图形登录时就已解锁（`Locked = false`），因为 `dms-greeter` 的 PAM 栈带了 keyring 钩子，这一环没有问题。改用 oo7 之后 `gcr-ssh-agent` 已随 `services.gnome.gnome-keyring.enable = false` 消失，这段是当时的背景，见「密钥服务改用 oo7 替代 gnome-keyring」。
 - **当前处理：** 保留 OpenSSH agent，新增 oneshot 单元 `ssh-add-keyring`（`Requires`/`After` `ssh-agent.service`，`Environment=SSH_AUTH_SOCK=%t/ssh-agent`，`WantedBy=default.target`），在登录后把 `~/.ssh/key_*` 逐个 `ssh-add` 进 agent。口令来源是 login keyring 里的 `secret-tool` 条目（属性 `service=ssh-key`、`key=<文件名>`）；ssh-add 只拿到提示文字、拿不到文件名，所以由循环经 `SSH_ADD_KEY_NAME` 传，askpass 脚本据此查询，配合 `SSH_ASKPASS_REQUIRE=force` 全程无交互。单次查询限时 10 秒，查不到只打印一行并跳过，单元仍然成功；已加载的密钥按 `.pub` 指纹跳过，重复激活不会堆叠重复身份。第一次存口令用 `ssh-keyring-store <文件名>`，它从终端读取后写入 keyring。
 - **为何不换 `gcr-ssh-agent`：** 理由见上：实测不持久化，而且它已给每个会话多加一个 agent 进程。
 - **上游：** OpenSSH `ssh-add` 的 `SSH_ASKPASS` 与 `SSH_ASKPASS_REQUIRE`；`libsecret` 的 `secret-tool`；nixpkgs 的 `services.gnome.gcr-ssh-agent` 模块。
-- **移除条件：** `gcr-ssh-agent`（或 gnome-keyring）在 niri 会话里真正把密钥持久化进 login keyring 并在解锁后自动重装，即可删掉这个单元与两个脚本，改为把 `SSH_AUTH_SOCK` 指向 `$XDG_RUNTIME_DIR/gcr/ssh`。
+- **移除条件：** `gcr-ssh-agent` 或任何 Secret Service 实现（现为 oo7）在 niri 会话里真正把密钥持久化进默认密钥环并在解锁后自动重装，即可删掉这个单元与两个脚本，改为把 `SSH_AUTH_SOCK` 指向该 agent 提供的 socket。
 - **复查方法：** `systemctl --user status ssh-add-keyring` 应为 `inactive (dead)` 且 `status=0/SUCCESS`；`ssh-add -l` 应列出 `key_<host>`；`journalctl --user -u ssh-add-keyring` 不应出现 `no passphrase for`；`secret-tool search --all service ssh-key`（需 `libsecret` 在 PATH）应能看到对应条目。
+
+### 密钥服务改用 oo7 替代 gnome-keyring
+
+- **位置：** `modules/system/keyring.nix`（系统模块，两台主机都导入）；`modules/desktop/kde-plasma/keyring.nix` 的 Secret 门户路由同步指向 `oo7-portal`。
+- **影响：** gnome-keyring 的闭包是 `gnome-keyring` 375.7 MiB 加 `gcr_3` 364.8 MiB，而实际用到的只有「登录时解锁默认密钥环，`secret-tool` 读一条 SSH 口令」。`services.oo7.enable` 提供同一套 `org.freedesktop.secrets`：setcap 的 `oo7-daemon`、`Type=dbus` 的用户单元、`security.pam.services.login.oo7` 的登录解锁，以及承接 Secret 门户的 `oo7-portal`，闭包 `oo7-server` 与 `oo7-portal` 合计约 113 MiB。客户端（libsecret、Electron 的 `--password-store=gnome-libsecret`、qtkeychain）只认 D-Bus 接口，不需要改动。
+- **两个必须一起改的 nixpkgs 默认值：** `programs.niri` 用 `lib.mkDefault true` 打开 `services.gnome.gnome-keyring.enable`，并把自己的 `xdg.portal.config.niri."org.freedesktop.impl.portal.Secret"` 写成 `"gnome-keyring"`。两个守护进程都占 `org.freedesktop.secrets`，只关其中一个会得到「密钥环永远解不开」或「门户指向已卸载的后端」，所以 `modules/system/keyring.nix` 写普通的 `false`（优先级高于 `mkDefault`），并对该门户键用 `lib.mkForce`。
+- **解锁链路：** `pam_oo7` 把登录口令写进 `$XDG_RUNTIME_DIR/oo7-pam.sock`；若守护进程尚未启动，它会 fork `oo7-daemon-login` 先暂存口令，等 `oo7-daemon` 起来再交。因此 greetd 的 PAM auth 早于用户会话这个顺序不影响解锁，`/etc/pam.d/greetd` 的 `auth substack login` 与原来的 gnome-keyring 钩子走同一条路。
+- **数据迁移：** `oo7-server` 存 `$XDG_DATA_HOME/keyrings/v1/`，沿用 libsecret 的文件格式，并会把 gnome-keyring 留在 `$XDG_DATA_HOME/keyrings/` 的密钥环迁移过去。切换前先 `cp -a ~/.local/share/keyrings ~/keyrings-backup`，因为迁移后切回 gnome-keyring 看不到旧数据。
+- **上游：** [linux-credentials/oo7](https://github.com/linux-credentials/oo7)，见 `server/README.md` 的 Storage 与 Unlocking 两节、`pam/README.md` 的 socket 协议；nixpkgs 的 `services.oo7` 模块（`nixos/modules/services/desktops/oo7.nix`）。
+- **移除条件：** 恢复 gnome-keyring 时，把 `modules/system/keyring.nix` 换回 `services.gnome.gnome-keyring.enable = true` 与 `gnome-keyring` 门户后端，并删掉 `config.niri` 那条 `mkForce`，让 nixpkgs 的默认值重新生效。
+- **复查方法：** `systemctl --user status oo7-daemon` 应为 `active (running)`；`busctl --user get-property org.freedesktop.secrets /org/freedesktop/secrets org.freedesktop.Secret.Service Collections` 应返回集合列表；`secret-tool lookup service ssh-key key key_<host>` 应打印口令；`ls ~/.local/share/keyrings/v1` 应能看到迁移后的密钥环；`journalctl --user -u oo7-daemon` 不应出现 `Failed to unlock`。
 
 ### Fcitx5 Plasma 候选窗跟随桌面配色的同步（DMS 与 Noctalia）
 

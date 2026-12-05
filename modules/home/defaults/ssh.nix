@@ -117,7 +117,8 @@ in
     # says "derived from chromium, base/nix/xdg_util.cc"): KDE picks KWallet,
     # while niri matches no enum, falls into DesktopEnv_Other and picks
     # libsecret. ksshaskpass stores passwords under the org.qt.keychain schema,
-    # landing in gnome-keyring; after switching to KDE, qtkeychain looks in
+    # landing in the Secret Service store (oo7, see modules/system/keyring.nix);
+    # after switching to KDE, qtkeychain looks in
     # KWallet instead, finds nothing and can only prompt, so auto-unlock breaks.
     # Pinning libsecret makes both desktops share one store. See MAINTENANCE.md.
     QTKEYCHAIN_BACKEND = "libsecret";

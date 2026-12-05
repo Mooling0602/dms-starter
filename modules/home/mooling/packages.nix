@@ -98,8 +98,8 @@ in
     # niri falls into DESKTOP_ENVIRONMENT_OTHER, so Chromium finds no backend
     # name and safeStorage reports basic_text. Element 1.12.x then refuses to
     # open its database with "System unsupported" and only offers plaintext
-    # storage. Pinning libsecret makes it use gnome-keyring, which
-    # modules/system/keyring.nix starts on every desktop. See MAINTENANCE.md.
+    # storage. Pinning libsecret makes it use the Secret Service store, which
+    # modules/system/keyring.nix provides on every desktop. See MAINTENANCE.md.
     (element-desktop.override {
       commandLineArgs = "--password-store=gnome-libsecret";
     })
@@ -110,8 +110,8 @@ in
     # Safe Storage". The two backends generate independent random keys yet both
     # use the v11 prefix, so after switching desktops the same profile reads
     # the other key, cannot decrypt account tokens and asks for a re-login.
-    # Pinning libsecret makes both desktops share one key (gnome-keyring is
-    # started on every desktop by modules/system/keyring.nix). See
+    # Pinning libsecret makes both desktops share one key (the Secret Service
+    # store is provided on every desktop by modules/system/keyring.nix). See
     # MAINTENANCE.md.
     (google-chrome.override {
       commandLineArgs = "--password-store=gnome-libsecret";

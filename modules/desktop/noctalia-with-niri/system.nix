@@ -82,7 +82,7 @@ in
   # login because greetd delegates to the same stack, so on hosts that import
   # it the noctalia lock screen always asks for a password. Enabling Howdy
   # there again would hand the greeter face authentication as well, which
-  # cannot unlock the GNOME keyring.
+  # cannot unlock the keyring.
   #
   # Privileged prompts are answered by Noctalia's own polkit authentication
   # agent, enabled in default.nix (upstream default is off). Nothing competes
