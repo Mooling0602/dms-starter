@@ -338,6 +338,16 @@
   gdbus call --session --dest org.freedesktop.portal.Desktop --object-path /org/freedesktop/portal/desktop --method org.freedesktop.portal.Settings.Read org.freedesktop.appearance color-scheme
   ```
 
+### SSH 密钥口令存放在 login keyring 并随登录加载
+
+- **位置：** `modules/home/defaults/ssh.nix`：`ssh-add-keyring` 用户单元、`ssh-keyring-askpass` 与 `ssh-keyring-store` 两个脚本。密钥本身仍是 `~/.ssh/key_<host>`，`services.ssh-agent` 保持不变。
+- **影响：** Home Manager 的 `services.ssh-agent` 起的是纯内存的 OpenSSH agent，`SSH_AUTH_SOCK` 指向 `$XDG_RUNTIME_DIR/ssh-agent`，每个会话都是空的，带口令的密钥因此只能每次手输。本机同时还在跑 `gcr-ssh-agent`（`services.gnome.gcr-ssh-agent.enable` 默认跟随 `services.gnome.gnome-keyring.enable`），它在 `$XDG_RUNTIME_DIR/gcr/ssh` 后面又拉起一个 OpenSSH agent（`$XDG_RUNTIME_DIR/gcr/.ssh`），但实测并不把密钥写进 login keyring：`org.freedesktop.secrets` 里没有 ssh 条目，`login.keyring` 也不被改写，所以把 `SSH_AUTH_SOCK` 指过去仍然要重新输入口令。login keyring 本身在图形登录时就已解锁（`Locked = false`），因为 `dms-greeter` 的 PAM 栈带了 keyring 钩子，这一环没有问题。
+- **当前处理：** 保留 OpenSSH agent，新增 oneshot 单元 `ssh-add-keyring`（`Requires`/`After` `ssh-agent.service`，`Environment=SSH_AUTH_SOCK=%t/ssh-agent`，`WantedBy=default.target`），在登录后把 `~/.ssh/key_*` 逐个 `ssh-add` 进 agent。口令来源是 login keyring 里的 `secret-tool` 条目（属性 `service=ssh-key`、`key=<文件名>`）；ssh-add 只拿到提示文字、拿不到文件名，所以由循环经 `SSH_ADD_KEY_NAME` 传，askpass 脚本据此查询，配合 `SSH_ASKPASS_REQUIRE=force` 全程无交互。单次查询限时 10 秒，查不到只打印一行并跳过，单元仍然成功；已加载的密钥按 `.pub` 指纹跳过，重复激活不会堆叠重复身份。第一次存口令用 `ssh-keyring-store <文件名>`，它从终端读取后写入 keyring。
+- **为何不换 `gcr-ssh-agent`：** 理由见上：实测不持久化，而且它已给每个会话多加一个 agent 进程。
+- **上游：** OpenSSH `ssh-add` 的 `SSH_ASKPASS` 与 `SSH_ASKPASS_REQUIRE`；`libsecret` 的 `secret-tool`；nixpkgs 的 `services.gnome.gcr-ssh-agent` 模块。
+- **移除条件：** `gcr-ssh-agent`（或 gnome-keyring）在 niri 会话里真正把密钥持久化进 login keyring 并在解锁后自动重装，即可删掉这个单元与两个脚本，改为把 `SSH_AUTH_SOCK` 指向 `$XDG_RUNTIME_DIR/gcr/ssh`。
+- **复查方法：** `systemctl --user status ssh-add-keyring` 应为 `inactive (dead)` 且 `status=0/SUCCESS`；`ssh-add -l` 应列出 `key_<host>`；`journalctl --user -u ssh-add-keyring` 不应出现 `no passphrase for`；`secret-tool search --all service ssh-key`（需 `libsecret` 在 PATH）应能看到对应条目。
+
 ### Fcitx5 Plasma 候选窗跟随桌面配色的同步（DMS 与 Noctalia）
 
 - **位置：** `modules/desktop/dms-with-niri/fcitx-theme-sync.nix`（`fcitx5-dms-theme-sync`）与 `modules/desktop/noctalia-with-niri/fcitx-theme-sync.nix`（`fcitx5-noctalia-theme-sync`）的用户 service 与 path unit，各随所属桌面层加载。
@@ -371,6 +381,16 @@
 - **上游：** Noctalia 5.6.0 的 [内置模板目录](https://github.com/noctalia-dev/noctalia/tree/main/assets/templates/kitty)（`kitty.conf` / `apply.sh` / `undo.sh`）；kitty 的 [include 文档](https://sw.kovidgoyal.net/kitty/conf/)（相对路径、文件缺失只告警）。
 - **移除条件：** 上游 `apply.sh` 不再无条件 `touch` 应用配置（或输出路径与 include 管理可分离），即可改回内置模板并删掉 `kitty-palette.conf`、`kitty-colors` 与对应的 `xdg.configFile` 条目。
 - **复查方法：** `nix build .#nixosConfigurations.mooling-laptop.config.home-manager.users.mooling.xdg.configFile."noctalia/config.toml".source` 后检查 `builtin_ids` 不含 `kitty` 且存在 `[theme.templates.user.kitty-colors]`；会话内 `journalctl --user -u noctalia --since -10min | grep 'templates/kitty'` 应无输出；切换深浅色后 `~/.config/kitty/themes/noctalia.conf` 的 `background` 行应随之变化；`grep -c 'include themes/noctalia.conf' ~/.config/kitty/kitty.conf` 应为 1。
+
+### Neovim 配色由自定义模板投递，社区 `neovim` 模板不启用（Noctalia 层）
+
+- **位置：** `modules/desktop/noctalia-with-niri/nvim-palette.lua`（载荷）与同目录 `default.nix` 里的自定义模板 `nvim-palette`；`neovim` 已从 `templates.community_ids` 移除。消费方是 NvCfg 的 `lua/extraConfig.lua`。
+- **影响：** 社区模板 [community-templates/neovim](https://github.com/noctalia-dev/community-templates/tree/main/neovim) 面向原生 Neovim：`output_path` 写死为 `$XDG_CONFIG_HOME/nvim/lua/matugen.lua`，`apply.sh` 检测到 lazy.nvim 后会新建 `lua/plugins/base16.lua` 装 `RRethy/base16-nvim` 并调用 `matugen.setup()`，也就是让 base16-nvim 接管配色。本仓库的 Neovim 跑在 NvChad 上，tabufline、statusline、nvdash 与所有插件配色都挂在 base46 的集成高亮组（`TbFill`、`TbBufOff` 等）上，换掉 base46 等于这些组全部失去定义。此外 `~/.config/nvim` 是 Home Manager 每次激活整体复制的 store 副本，模板写进去的文件会被下次激活抹掉、再由下一次渲染重建，不属于声明式管理。
+- **当前处理：** 改为自定义模板 `nvim-palette`，载荷是纯替换的 m3 角色表，写到 `$XDG_STATE_HOME/nvim/desktop-palette.lua`（state 目录不由 Home Manager 占用）。NvCfg 读该文件，只取 `surface` 交给 base46 的 `theme_set_bg`，由它重算 `black`、`black2` 与 `one_bg` 斜坡，因此编辑器面板跟随桌面，而语法色相仍是 chadrc 里那套内置主题。`post_hook` 只做 `pkill -SIGUSR1 nvim`，NvCfg 注册了同名信号处理器，运行中的编辑器当场换色，不需要重启。表里其余角色（`on_surface`、`outline`、`primary` 等）目前没有消费方，留给「整套调色板替换内置主题」的后续步骤。
+- **为何不直接用社区模板的输出：** 它的 Lua 模块把 hex 值嵌在 `base16-colorscheme.setup({...})` 调用里，只能整段执行，抽取颜色需要解析代码；而它需要的 base16-nvim 与 NvChad 的 base46 是互斥的两套配色体系。
+- **上游：** [community-templates 的 neovim 目录](https://github.com/noctalia-dev/community-templates/tree/main/neovim)；[base46 的 `theme_set_bg`](https://github.com/NvChad/base46)。
+- **移除条件：** 社区模板提供可配置的输出路径并支持 base46（而不是只支持 base16 色彩体系），即可改回社区模板并删掉 `nvim-palette.lua`、`nvim-palette` 与对应的 `xdg.configFile` 条目。
+- **复查方法：** `nix build .#nixosConfigurations.mooling-laptop.config.home-manager.users.mooling.xdg.configFile."noctalia/config.toml".source` 后应存在 `[theme.templates.user.nvim-palette]` 且 `community_ids` 不含 `neovim`；离线渲染一次载荷（`noctalia theme ~/.local/share/wallpapers/wallpaper-light.png --scheme m3-content --default-mode light -r ./modules/desktop/noctalia-with-niri/nvim-palette.lua:/tmp/p.lua`）后 `surface` 应与 `grep window_bg_color ~/.config/gtk-3.0/noctalia.css` 同值；会话内 `~/.local/state/nvim/desktop-palette.lua` 应存在，Neovim 里 `:lua print(vim.inspect(vim.api.nvim_get_hl(0, { name = "NvimTreeNormal" }).bg))` 的十进制值应等于该 `surface`，换配色后不重启编辑器也应变。
 
 ### 深浅色切换时由钩子同步壁纸（Noctalia 层）
 

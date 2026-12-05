@@ -129,7 +129,6 @@ in
             "discord"
             "telegram"
             "libreoffice"
-            "neovim"
             "vscode"
             "zed"
             "heroiclauncher"
@@ -170,6 +169,21 @@ in
           user.kitty-colors = {
             input_path = "kitty-palette.conf";
             output_path = "$XDG_CONFIG_HOME/kitty/themes/noctalia.conf";
+          };
+
+          # nvim-palette.lua carries the palette for Neovim in a form NvCfg can
+          # read: a plain table of m3 roles, installed next to config.toml like
+          # the two payloads above and rendered into the state directory, which
+          # Home Manager does not own. The community "neovim" template is not
+          # enabled: it writes lua/matugen.lua and lua/plugins/base16.lua into
+          # ~/.config/nvim and expects base16-nvim to own the colours, which
+          # would displace base46 and leave NvChad's own highlight groups
+          # undefined. The post hook only refreshes running editors, and the
+          # file it writes is reloaded by NvCfg on SIGUSR1.
+          user.nvim-palette = {
+            input_path = "nvim-palette.lua";
+            output_path = "$XDG_STATE_HOME/nvim/desktop-palette.lua";
+            post_hook = "pkill -SIGUSR1 nvim >/dev/null 2>&1 || true";
           };
         };
       };
@@ -271,4 +285,5 @@ in
   # directory for *.toml changes, so a .kdl file there causes no restarts.
   xdg.configFile."noctalia/niri-palette.kdl".source = ./niri-palette.kdl;
   xdg.configFile."noctalia/kitty-palette.conf".source = ./kitty-palette.conf;
+  xdg.configFile."noctalia/nvim-palette.lua".source = ./nvim-palette.lua;
 }
