@@ -1,0 +1,293 @@
+diff --git a/backend/drm/backend.c b/backend/drm/backend.c
+index 5a545b1..b00d612 100644
+--- a/backend/drm/backend.c
++++ b/backend/drm/backend.c
+@@ -1,8 +1,10 @@
+ #include <assert.h>
+ #include <drm_fourcc.h>
++#include <fcntl.h>
+ #include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
++#include <unistd.h>
+ #include <wayland-server-core.h>
+ #include <wlr/backend/interface.h>
+ #include <wlr/backend/session.h>
+@@ -12,6 +14,8 @@
+ #include "backend/drm/drm.h"
+ #include "backend/drm/fb.h"
+ #include "render/drm_format_set.h"
++#include "render/wlr_renderer.h"
++#include "util/env.h"
+ 
+ struct wlr_drm_backend *get_drm_backend_from_backend(
+ 		struct wlr_backend *wlr_backend) {
+@@ -176,6 +180,41 @@ static void sanitize_mgpu_modifiers(struct wlr_drm_format_set *set) {
+ 	}
+ }
+ 
++static bool init_mgpu_cpu_copy_renderer(struct wlr_drm_backend *drm) {
++	const char *path = getenv("WLR_RENDER_DRM_DEVICE");
++	if (path == NULL) {
++		wlr_log(WLR_ERROR, "WLR_DRM_MGPU_CPU_COPY requires "
++			"WLR_RENDER_DRM_DEVICE to point at the render node");
++		return false;
++	}
++
++	int fd = open(path, O_RDWR | O_CLOEXEC);
++	if (fd < 0) {
++		wlr_log_errno(WLR_ERROR, "Failed to open '%s'", path);
++		return false;
++	}
++	if (drmGetNodeTypeFromFd(fd) != DRM_NODE_RENDER) {
++		wlr_log(WLR_ERROR, "'%s' is not a DRM render node", path);
++		close(fd);
++		return false;
++	}
++
++	struct wlr_renderer *renderer = renderer_autocreate_with_drm_fd(fd);
++	close(fd);
++	if (renderer == NULL) {
++		wlr_log(WLR_ERROR, "Failed to create CPU copy readback renderer");
++		return false;
++	}
++	if (wlr_renderer_get_texture_formats(renderer, WLR_BUFFER_CAP_DMABUF) == NULL) {
++		wlr_log(WLR_ERROR, "CPU copy readback renderer cannot import DMA-BUFs");
++		wlr_renderer_destroy(renderer);
++		return false;
++	}
++
++	drm->mgpu_renderer.readback_renderer = renderer;
++	return true;
++}
++
+ static bool init_mgpu_renderer(struct wlr_drm_backend *drm) {
+ 	if (!init_drm_renderer(drm, &drm->mgpu_renderer)) {
+ 		wlr_log(WLR_INFO, "Failed to initialize mgpu blit renderer"
+@@ -200,6 +239,12 @@ static bool init_mgpu_renderer(struct wlr_drm_backend *drm) {
+ 
+ 	wlr_drm_format_set_copy(&drm->mgpu_formats, texture_formats);
+ 	sanitize_mgpu_modifiers(&drm->mgpu_formats);
++
++	if (drm->parent == NULL && env_parse_bool("WLR_DRM_MGPU_CPU_COPY") &&
++			!init_mgpu_cpu_copy_renderer(drm)) {
++		return false;
++	}
++
+ 	drm->backend.features.timeline = drm->backend.features.timeline &&
+ 		drm->mgpu_renderer.wlr_rend->features.timeline;
+ 	return true;
+@@ -276,7 +321,8 @@ struct wlr_backend *wlr_drm_backend_create(struct wlr_session *session,
+ 		goto error_event;
+ 	}
+ 
+-	if (drm->parent && !init_mgpu_renderer(drm)) {
++	if ((drm->parent || env_parse_bool("WLR_DRM_MGPU_CPU_COPY")) &&
++			!init_mgpu_renderer(drm)) {
+ 		goto error_mgpu_renderer;
+ 	}
+ 
+diff --git a/backend/drm/drm.c b/backend/drm/drm.c
+index bd29872..724c4c6 100644
+--- a/backend/drm/drm.c
++++ b/backend/drm/drm.c
+@@ -863,7 +863,9 @@ static bool drm_connector_prepare(struct wlr_drm_connector_state *conn_state, bo
+ 		return false;
+ 	}
+ 
+-	if ((state->committed & WLR_OUTPUT_STATE_BUFFER) && conn->backend->mgpu_renderer.wlr_rend) {
++	if ((state->committed & WLR_OUTPUT_STATE_BUFFER) &&
++			conn->backend->mgpu_renderer.wlr_rend &&
++			conn->backend->mgpu_renderer.readback_renderer == NULL) {
+ 		struct wlr_dmabuf_attributes dmabuf;
+ 		if (!wlr_buffer_get_dmabuf(state->buffer, &dmabuf)) {
+ 			wlr_drm_conn_log(conn, WLR_DEBUG, "Buffer is not a DMA-BUF");
+diff --git a/backend/drm/renderer.c b/backend/drm/renderer.c
+index af9908e..9564470 100644
+--- a/backend/drm/renderer.c
++++ b/backend/drm/renderer.c
+@@ -1,5 +1,10 @@
+ #include <assert.h>
+ #include <drm_fourcc.h>
++#include <errno.h>
++#include <poll.h>
++#include <stdlib.h>
++#include <string.h>
++#include <unistd.h>
+ #include <wlr/render/allocator.h>
+ #include <wlr/render/drm_syncobj.h>
+ #include <wlr/render/swapchain.h>
+@@ -14,6 +19,7 @@
+ 
+ bool init_drm_renderer(struct wlr_drm_backend *drm,
+ 		struct wlr_drm_renderer *renderer) {
++	renderer->readback_renderer = NULL;
+ 	wlr_log(WLR_DEBUG, "Creating multi-GPU renderer");
+ 	renderer->wlr_rend = renderer_autocreate_with_drm_fd(drm->fd);
+ 	if (!renderer->wlr_rend) {
+@@ -43,6 +49,7 @@ void finish_drm_renderer(struct wlr_drm_renderer *renderer) {
+ 
+ 	wlr_allocator_destroy(renderer->allocator);
+ 	wlr_renderer_destroy(renderer->wlr_rend);
++	wlr_renderer_destroy(renderer->readback_renderer);
+ }
+ 
+ void finish_drm_surface(struct wlr_drm_surface *surf) {
+@@ -88,6 +95,100 @@ bool init_drm_surface(struct wlr_drm_surface *surf,
+ 	return true;
+ }
+ 
++static bool drm_surface_wait_timeline(
++		struct wlr_drm_syncobj_timeline *timeline, uint64_t point) {
++	if (timeline == NULL) {
++		return true;
++	}
++
++	int sync_fd = wlr_drm_syncobj_timeline_export_sync_file(timeline, point);
++	if (sync_fd < 0) {
++		wlr_log_errno(WLR_ERROR, "Failed to export source buffer sync file");
++		return false;
++	}
++
++	struct pollfd pfd = {
++		.fd = sync_fd,
++		.events = POLLIN,
++	};
++	int ret;
++	do {
++		ret = poll(&pfd, 1, -1);
++	} while (ret < 0 && errno == EINTR);
++	close(sync_fd);
++	if (ret < 0) {
++		wlr_log_errno(WLR_ERROR, "Failed to wait for source buffer");
++		return false;
++	}
++	return true;
++}
++
++static struct wlr_texture *drm_surface_cpu_copy_texture(
++		struct wlr_drm_renderer *renderer, struct wlr_buffer *buffer,
++		struct wlr_drm_syncobj_timeline *wait_timeline, uint64_t wait_point) {
++	struct wlr_renderer *readback = renderer->readback_renderer;
++	assert(readback != NULL);
++
++	if (!drm_surface_wait_timeline(wait_timeline, wait_point)) {
++		return NULL;
++	}
++
++	struct wlr_texture *src = wlr_texture_from_buffer(readback, buffer);
++	if (src == NULL) {
++		wlr_log(WLR_ERROR, "Failed to import source buffer into CPU copy renderer");
++		return NULL;
++	}
++
++	uint32_t fmt = wlr_texture_preferred_read_format(src);
++	const struct wlr_pixel_format_info *fmt_info = drm_get_pixel_format_info(fmt);
++	if (fmt == DRM_FORMAT_INVALID || fmt_info == NULL ||
++			fmt_info->bytes_per_block != 4) {
++		wlr_log(WLR_ERROR, "Unsupported CPU copy read format 0x%"PRIX32, fmt);
++		wlr_texture_destroy(src);
++		return NULL;
++	}
++
++	int32_t stride = pixel_format_info_min_stride(fmt_info, buffer->width);
++	if (stride <= 0) {
++		wlr_texture_destroy(src);
++		return NULL;
++	}
++
++	size_t size = (size_t)stride * buffer->height;
++	void *data = malloc(size);
++	if (data == NULL) {
++		wlr_log_errno(WLR_ERROR, "Failed to allocate CPU copy buffer");
++		wlr_texture_destroy(src);
++		return NULL;
++	}
++
++	struct wlr_texture_read_pixels_options options = {
++		.data = data,
++		.format = fmt,
++		.stride = (uint32_t)stride,
++		.src_box = {
++			.width = buffer->width,
++			.height = buffer->height,
++		},
++	};
++	bool ok = wlr_texture_read_pixels(src, &options);
++	wlr_texture_destroy(src);
++	if (!ok) {
++		wlr_log(WLR_ERROR, "Failed to read pixels from source buffer");
++		free(data);
++		return NULL;
++	}
++
++	struct wlr_texture *dst = wlr_texture_from_pixels(renderer->wlr_rend,
++		fmt, (uint32_t)stride, buffer->width, buffer->height, data);
++	free(data);
++	if (dst == NULL) {
++		wlr_log(WLR_ERROR, "Failed to upload CPU copy buffer to scanout GPU");
++		return NULL;
++	}
++	return dst;
++}
++
+ struct wlr_buffer *drm_surface_blit(struct wlr_drm_surface *surf,
+ 		struct wlr_buffer *buffer,
+ 		struct wlr_drm_syncobj_timeline *wait_timeline, uint64_t wait_point) {
+@@ -100,6 +201,11 @@ struct wlr_buffer *drm_surface_blit(struct wlr_drm_surface *surf,
+ 	}
+ 
+ 	struct wlr_texture *tex = wlr_texture_from_buffer(renderer, buffer);
++	if (tex == NULL && surf->renderer->readback_renderer != NULL) {
++		wlr_log(WLR_DEBUG, "Falling back to CPU copy for multi-GPU blit");
++		tex = drm_surface_cpu_copy_texture(surf->renderer, buffer,
++			wait_timeline, wait_point);
++	}
+ 	if (tex == NULL) {
+ 		wlr_log(WLR_ERROR, "Failed to import source buffer into multi-GPU renderer");
+ 		return NULL;
+diff --git a/include/backend/drm/renderer.h b/include/backend/drm/renderer.h
+index 2cf98fd..70ecbdc 100644
+--- a/include/backend/drm/renderer.h
++++ b/include/backend/drm/renderer.h
+@@ -15,6 +15,8 @@ struct wlr_buffer;
+ struct wlr_drm_renderer {
+ 	struct wlr_renderer *wlr_rend;
+ 	struct wlr_allocator *allocator;
++	/* Renderer for CPU copy fallback, on the GPU that renders the buffer */
++	struct wlr_renderer *readback_renderer;
+ };
+ 
+ struct wlr_drm_surface {
+diff --git a/render/allocator/allocator.c b/render/allocator/allocator.c
+index b7dbf3d..87ef51a 100644
+--- a/render/allocator/allocator.c
++++ b/render/allocator/allocator.c
+@@ -12,6 +12,7 @@
+ #include "render/allocator/drm_dumb.h"
+ #include "render/allocator/shm.h"
+ #include "render/wlr_renderer.h"
++#include "util/env.h"
+ 
+ #if WLR_HAS_GBM_ALLOCATOR
+ #include "render/allocator/gbm.h"
+@@ -101,9 +102,16 @@ struct wlr_allocator *wlr_allocator_autocreate(struct wlr_backend *backend,
+ 	uint32_t renderer_caps = renderer->render_buffer_caps;
+ 
+ 	// Note, drm_fd may be negative if unavailable
+-	int drm_fd = wlr_backend_get_drm_fd(backend);
+-	if (drm_fd < 0) {
+-		drm_fd = wlr_renderer_get_drm_fd(renderer);
++	int backend_drm_fd = wlr_backend_get_drm_fd(backend);
++	int renderer_drm_fd = wlr_renderer_get_drm_fd(renderer);
++	int drm_fd = backend_drm_fd;
++	if (env_parse_bool("WLR_DRM_MGPU_CPU_COPY") &&
++			renderer_drm_fd >= 0 && renderer_drm_fd != backend_drm_fd) {
++		// Allocate buffers on the GPU that renders them. The DRM backend
++		// copies them to the scanout GPU.
++		drm_fd = renderer_drm_fd;
++	} else if (drm_fd < 0) {
++		drm_fd = renderer_drm_fd;
+ 	}
+ 
+ 	struct wlr_allocator *alloc = NULL;

@@ -18,12 +18,11 @@ files = [ "host.toml", "noctalia.toml" ]
 show_cheatsheet = false
 xwayland = true
 
-# Umbriel renders on the GPU that drives the output. eDP-1 is wired to Intel,
-# so the compositor uses the Intel renderer; moving only the renderer to NVIDIA
-# with WLR_RENDER_DRM_DEVICE fails because NVIDIA's EGL cannot create an
-# EGLImage from the Intel scanout buffers (FBO creation and the output commit
-# fail, leaving a black screen). The workaround below only matters once a
-# compositor can render on a different GPU than the one scanning out.
+# eDP-1 is wired to Intel. The host can either render on Intel, or set
+# WLR_RENDER_DRM_DEVICE plus WLR_DRM_MGPU_CPU_COPY=1 to render on NVIDIA and
+# copy each frame to the Intel scanout buffer through the local wlroots patch.
+# Without that patch NVIDIA's EGL cannot import Intel's buffers, so this key
+# only helps with explicit synchronization in either mode.
 nvidia_sync_workaround = true
 
 [environment]

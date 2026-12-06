@@ -17,13 +17,28 @@ let
   # (modules/desktop/<name>/). See the sibling layer for the full rationale.
   desktopName = baseNameOf ./.;
 
+  # wlroots 0.20.2 only blits multi-GPU buffers when the scanout GPU can
+  # import them. NVIDIA cannot import Intel buffers in either direction on
+  # this laptop, so the local patch adds an opt-in CPU copy fallback. The
+  # environment switch is set by the host layer; without it Umbriel keeps
+  # rendering on the Intel GPU and the patch is inert.
+  wlrootsCpuCopy = pkgs.wlroots_0_20.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [
+      ../../../patches/wlroots-0.20-mgpu-cpu-copy.patch
+    ];
+  });
+
+  umbrielCpuCopy = pkgs.umbriel.override {
+    wlroots_0_20 = wlrootsCpuCopy;
+  };
+
   # Check the TOML with the exact compositor binary this layer installs, the
   # same way the niri layer runs `niri validate` at build time. The host file is
   # staged as the default so a relative include never goes missing; the palette
   # is deliberately absent, because noctalia.toml is optional and its template
   # placeholders are not colors until the shell renders them.
   umbrielConfigFile = pkgs.runCommand "umbriel-config.toml" {
-    nativeBuildInputs = [ pkgs.umbriel ];
+    nativeBuildInputs = [ umbrielCpuCopy ];
   } ''
     mkdir check
     cp ${./umbriel-config.toml} check/config.toml
@@ -72,6 +87,7 @@ in
   # noctalia.service. Using the nixpkgs package keeps the closure on one
   # nixpkgs and on cache.nixos.org, without the project's Cachix cache.
   programs.umbriel.enable = true;
+  programs.umbriel.package = umbrielCpuCopy;
 
   # Noctalia plays freedesktop notification sounds through the sound theme.
   # The shell itself is installed and supervised by the Home Manager layer
