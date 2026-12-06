@@ -98,6 +98,33 @@ match.app_id = "^fcitx$"
 default_floating = true
 default_focused = false
 
+# Chat windows: keep them out of screen recordings. Umbriel has one
+# block_capture switch for both recordings and screenshots, so these windows
+# are hidden from screenshots as well. Add more application IDs here as needed.
+[[window_rule]]
+match.app_id = [
+  "^QQ$",
+  "^wechat$",
+  "^org[.]telegram[.]desktop$",
+  "^discord$",
+  "^com[.]discordapp[.]Discord$",
+  "^Slack$",
+  "^slack$",
+  "^signal$",
+  "^org[.]signal[.]Signal$",
+  "^Element$",
+  "^im[.]riot[.]Riot$",
+  "^teams-for-linux$",
+  "^com[.]github[.]IsmaelMartinez[.]teams_for_linux$",
+  "^Lark$",
+  "^feishu$",
+  "^DingTalk$",
+  "^WXWork$",
+  "^whatsapp$",
+  "^WhatsApp$",
+]
+block_capture = true
+
 # Noctalia publishes blur regions for its layer surfaces through
 # ext-background-effects. Panels, dock, notifications and OSDs open over
 # windows, so they blur live content; the anchored bar covers only the
