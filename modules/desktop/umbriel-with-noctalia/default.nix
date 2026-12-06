@@ -129,6 +129,12 @@ in
         append_mode_suffix = false;
       };
 
+      # Copy wallpaper, palette, theme mode, corner radius scale, shell font and
+      # monitor layout to the login screen whenever one of them changes. The
+      # greeter keeps the last synced copy in /var/lib, so a logout or reboot
+      # still shows the current appearance.
+      shell.greeter_sync.auto_sync = true;
+
       widget.tray.hide_passive = false;
       widget.privacy.hide_inactive = true;
 

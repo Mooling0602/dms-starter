@@ -34,12 +34,10 @@ let
 in
 {
   imports = [
-    # Login screen and its appearance. dux-greeter keeps its own niri session
-    # and the greeter reads a DMS state snapshot, so neither depends on which
-    # compositor the user session runs. Imported from the sibling layer instead
-    # of duplicated.
-    ../noctalia-with-niri/greeter.nix
-    ../noctalia-with-niri/greeter-appearance.nix
+    # Login screen. noctalia-greeter runs on greetd with its own wlroots
+    # compositor, so it does not need the nested niri session the sibling layer
+    # uses for dux-greeter.
+    ./greeter.nix
   ];
 
   # Used by the fallback assertion in modules/system/config.nix.
@@ -74,13 +72,6 @@ in
   # noctalia.service. Using the nixpkgs package keeps the closure on one
   # nixpkgs and on cache.nixos.org, without the project's Cachix cache.
   programs.umbriel.enable = true;
-
-  # dux-greeter renders its login screen inside a niri session, so the compositor
-  # has to be enabled for the greeter even though this desktop never starts a
-  # niri user session and declares no NIRI_CONFIG drop-in. The session entry the
-  # niri module adds is the stock niri experience, not the noctalia-with-niri
-  # configuration.
-  programs.niri.enable = true;
 
   # Noctalia plays freedesktop notification sounds through the sound theme.
   # The shell itself is installed and supervised by the Home Manager layer

@@ -136,7 +136,7 @@ Noctalia 按目录读配置：`~/.config/noctalia/*.toml` 先读，界面写入�
 - **构建期校验**：`system.nix` 用本层安装的同一份 Umbriel 二进制对 `umbriel-config.toml` 跑 `umbriel config validate`，校验后的文件经 `home-manager.extraSpecialArgs` 交给 `umbriel.nix` 安装。主机 TOML 不在构建期校验，改动后应在会话里跑一次 `umbriel config validate`。
 - **共享模块**：`terminal.nix`、`ui.nix`、`fcitx-theme-sync.nix`、`theme-auto.nix` 从 `noctalia-with-niri` 导入，不复制；主机侧键盘背光单元也从 sibling 主机目录导入。改这些文件要同时验证两个桌面层。
 - **门户**：NixOS 模块安装 `xdg-desktop-portal-umbriel`；`xdg-portals.nix` 把 ScreenCast、Screenshot、InputCapture 与 GlobalShortcuts 指过去，因此本层不需要 `niri-input-portal`，也没有 `Mod+Shift+Space` 逃生键。
-- **登录器仍依赖 niri**：dux-greeter 以 niri 渲染登录界面，所以本层启用 `programs.niri`，但不设 `NIRI_CONFIG`、不启动用户 niri 会话；登录器会额外列出一个 stock niri 会话入口。
+- **登录器**：本层用 `services.displayManager.noctalia-greeter`（greetd 加其自带的 wlroots 合成器），不再启用 `programs.niri`，登录界面与会话合成器互相独立。外观由 `shell.greeter_sync.auto_sync` 推送到 `/var/lib/noctalia-greeter/`，`passwordlessSyncUsers` 只放开外观与输出同步。`getty@tty2` 保留为逃生通道。VMware 主机仍留在 `noctalia-with-niri` 与 dux-greeter，原因见 `MAINTENANCE.md`。
 - **包与模块来自 nixpkgs**：锁定 nixpkgs 已收录 `umbriel`、`xdg-desktop-portal-umbriel` 与 `programs.wayland.umbriel`，不新增 flake input，也就能命中 `cache.nixos.org`。版本跟随 nixpkgs，若需要更新于 nixpkgs 的特性再评估上游 `cachix` 分支，原因与复查方法见 `MAINTENANCE.md`。
 
 ## 已修复的关键问题

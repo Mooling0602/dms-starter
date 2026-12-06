@@ -506,13 +506,16 @@
 - **移除条件：** 抽出独立的 `modules/desktop/noctalia-common/` 时，改为两层各自导入公共目录。
 - **复查方法：** 两个 desktop 的 `config.system.build.toplevel.drvPath` 都应能求值；切到 Umbriel 后 GTK 毛玻璃、fcitx 候选窗配色、壁纸随模式切换三项应照常工作。
 
-### dux-greeter 仍然依赖 niri（Umbriel 层）
+### Umbriel 层改用 greetd 的 noctalia-greeter
 
-- **位置：** `modules/desktop/umbriel-with-noctalia/system.nix` 的 `programs.niri.enable = true`；登录器配置从 sibling 的 `greeter.nix` 导入。
-- **影响：** dux-greeter 的 NixOS 模块断言 `compositor.name = "niri"` 对应的合成器已启用，登录界面本身就跑在 niri 里。这会让 `programs.niri` 额外注册一个 stock niri 会话入口。
-- **当前处理：** 只启用 niri 供登录器使用，不设 `NIRI_CONFIG`、不声明用户 niri 单元，因此登录后的 niri 会话是 nixpkgs 默认配置，不是 noctalia-with-niri 的声明式配置。
-- **移除条件：** dux-greeter 支持 Umbriel，或其自带合成器能在本机 NVIDIA 与 vmwgfx 上工作。
-- **复查方法：** 登录器会话列表应出现 Umbriel；登录后 `systemctl --user status umbriel` 应为 active，`journalctl --user -u umbriel` 应出现配置加载与 sockets ready；`systemctl --user show niri.service -p Environment` 不应含 `NIRI_CONFIG`。
+- **位置：** `modules/desktop/umbriel-with-noctalia/greeter.nix`；`system.nix` 只导入它，不再导入 sibling 的 `greeter.nix` 与 `greeter-appearance.nix`，也不再声明 `programs.niri.enable`。
+- **原因：** noctalia-greeter 在 greetd 上运行，自带 wlroots 合成器（`noctalia-greeter-compositor`），登录界面与会话合成器互相独立。Umbriel 层因此不再需要为了让 dux-greeter 有 niri 可跑而启用 `programs.niri`，会话列表也不再出现 stock niri 入口。
+- **与 VMware 的区别：** 「登录器不能用 noctalia-greeter」一节记录的是 vmwgfx 上的 dmabuf 问题；本机 eDP 由 i915 驱动，不是同一条渲染路径。构建期只能确认 greetd 命令、`greeter.toml` 与同步规则正确，实际画面仍需重启后确认。
+- **外观：** `default.nix` 打开 `shell.greeter_sync.auto_sync`，Noctalia 把壁纸、调色板、深浅模式、圆角缩放、Shell 字体与显示器布局写入 `/var/lib/noctalia-greeter/sync.toml`；`passwordlessSyncUsers` 让当前用户免密调用受约束的同步助手，助手不接受会话命令。`greeter.toml` 的声明值优先于同步值，所以本层只声明键盘与光标，不写壁纸和调色板；首次登录前同步文件不存在，登录界面使用 greeter 自带默认外观，登录后自动补齐。
+- **逃生通道：** `getty@tty2` 与 dux 层相同，tty1 归 greetd；模板实例单元必须同时声明 `wantedBy = [ "getty.target" ]`。
+- **回退：** 登录界面不可用时 Ctrl+Alt+F2 进 tty2；把 `system.nix` 的 imports 改回 sibling 的两份 greeter 模块并恢复 `programs.niri.enable`，或直接回退到上一个提交。
+- **上游：** [noctalia-greeter](https://github.com/noctalia-dev/noctalia-greeter) 1.7.1；nixpkgs 模块 `services.displayManager.noctalia-greeter`；greetd 的 `greeter` 用户由 greetd 模块创建。
+- **复查方法：** `journalctl -b -u greetd` 不应出现 `greeter exited without creating a session`；`systemctl is-active getty@tty2` 为 active；登录后 `/var/lib/noctalia-greeter/sync.toml` 应存在；`noctalia msg greeter-sync` 手动同步应成功。
 
 ### Umbriel 下 `~/.Xresources` 不再自动合入 Xwayland（Xft.dpi 缺口）
 
@@ -553,12 +556,12 @@
 - **移除条件：** 不存在其他需要保留的 Home Manager 目标文件冲突，且移除该选项后的 Home Manager 激活成功。
 - **复查方法：** 临时移除该选项后执行常规 `nixos-rebuild switch`；若激活报出文件冲突，先确认该目标文件是否应由 Home Manager 接管，再决定是否保留该后缀。
 
-### 登录器不能用 noctalia-greeter（wlroots 处理不了 vmwgfx 的 dmabuf 缓冲）
+### 登录器不能用 noctalia-greeter（VMware 的 vmwgfx 处理不了 dmabuf 缓冲）
 
 - **位置：** `modules/desktop/noctalia-with-niri/greeter.nix`：选用 nixpkgs 自带的 `services.displayManager.dux-greeter`（`compositor.name = "niri"`），并用 `configHome` 复用 `~/.config/DankMaterialShell` 里既有的外观；同文件另启用 `getty@tty2` 作为逃生通道。
 - **影响：** noctalia-greeter 自带 `noctalia-greeter-compositor`（wlroots 0.20.2）。在 VMware 的 vmwgfx + SVGA3D 上它无法妥善处理 greeter 客户端交来的 dmabuf 缓冲：`close_all_bo_handles()`（`backend/drm/fb.c:107`）对 GBM 已关闭的 GEM handle 再关一次，vmwgfx 返回 `EINVAL`（日志为 `drmCloseBufferHandle failed: Invalid argument` 与 `[types/wlr_linux_dmabuf_v1.c:223] Failed to close buffer handle for plane 0`），随后合成器主动向客户端报协议错误（greeter 侧 `Wayland dispatch_pending failed: protocol error 7`），greeter 退出，greetd 报 `greeter exited without creating a session` 且**不重试**，表现为开机日志滚完后黑屏。
 - **两次绕过均失败（记录以免重走）：** 第一版导出 `WLR_SCENE_DISABLE_DIRECT_SCANOUT`、`WLR_DRM_NO_MODIFIERS`、`WLR_NO_HARDWARE_CURSORS`（三个名字逐个核对存在于 `libwlroots-0.20.2`），它们碰不到客户端缓冲导入，仍复现；第二版让两侧都离开 dmabuf（合成器 `WLR_RENDERER=pixman`、客户端 `LIBGL_ALWAYS_SOFTWARE=1`），同样复现。因此不再在该合成器上尝试。
-- **当前处理：** 改用 `dux-greeter`。它把界面跑在 **niri** 里，而 niri 基于 smithay 而非 wlroots，在这台 GPU 上正常（世代 27 的 DMS 会话即为长期证据）；`configHome` 指向用户家目录后，登录界面直接读现有的 `~/.config/DankMaterialShell/settings.json`、`~/.local/state/DankMaterialShell/session.json` 与 `~/.cache/DankMaterialShell/dms-colors.json`，外观与既有配置一致。Noctalia 会话本身不受影响。
+- **当前处理：** 改用 `dux-greeter`。它把界面跑在 **niri** 里，而 niri 基于 smithay 而非 wlroots，在这台 GPU 上正常（世代 27 的 DMS 会话即为长期证据）；`configHome` 指向用户家目录后，登录界面直接读现有的 `~/.config/DankMaterialShell/settings.json`、`~/.local/state/DankMaterialShell/session.json` 与 `~/.cache/DankMaterialShell/dms-colors.json`，外观与既有配置一致。Noctalia 会话本身不受影响。该限制只针对 VMware 主机；mooling-laptop 的 Umbriel 层已切到 noctalia-greeter，见上一节。
 - **逃生通道：** 默认只在 tty1 起 getty，而 tty1 归 greetd，登录界面出问题时没有控制台可登录，因此启用 `getty@tty2`。注意**仅设 `enable = true` 不够**：NixOS 生成的模板实例单元没有 `[Install]` 段，`getty.target.wants/` 下不会出现链接，systemd 从不启动它（世代 29 实测如此）；必须同时声明 `wantedBy = [ "getty.target" ]`（世代 30 起已在 etc 中确认链接存在）。
 - **上游：** [noctalia-greeter](https://github.com/noctalia-dev/noctalia-greeter)（自带合成器 1.6.0）、wlroots 0.20.2、Mesa 的 `drmCloseBufferHandle`（[wlroots#3234](https://github.com/swaywm/wlroots/issues/3234) 即引入该调用的改动）。上游未见 VMware 报告，同类症状只有 [#149](https://github.com/noctalia-dev/noctalia-greeter/issues/149)。
 - **移除条件：** noctalia-greeter 或 wlroots 能在 vmwgfx 上正常导入客户端缓冲（启动日志不再出现上述两条错误且登录界面可用），即可改回 `services.displayManager.noctalia-greeter` 并删掉本层的 dux-greeter 接线；届时若已不需要 DMS 生态，它亦可一并移除。`getty@tty2` 可在登录界面不再脆弱后移除。
@@ -567,6 +570,7 @@
 ### 登录界面的调色板与控件由 greeter-appearance.nix 提供
 
 - **位置：** `modules/desktop/noctalia-with-niri/greeter-appearance.nix`：`colors.json` 调色板、`settings.json` 控件表、`/var/lib/dms-greeter/users/<user>/profile.jpg` 图标，以及 `greetd-sync-mode` 单元。
+- **适用范围：** 只有 `noctalia-with-niri` 导入该文件；Umbriel 层不导入，登录界面的外观改由上一节的 greeter sync 负责。
 - **影响：** dux-greeter 读的是登录瞬间的快照。`/var/lib/dms-greeter/` 下的 `colors.json`、`session.json`、`settings.json` 都由 greetd 的 `preStart` 从用户家目录拷来（`~/.cache/DankMaterialShell/dms-colors.json`、`~/.local/state/DankMaterialShell/session.json`，以及 `configHome` 下同样位置的 DMS 文件）。没有这些文件时登录器用自己的默认值：没有壁纸、没有电源按钮、配色是 M3 基线紫。
 - **调色板的来源：** 原先用 matugen 从两张壁纸各生成一半，而 matugen 与 Noctalia 是两套 Material 3 实现，对浅色壁纸挑了不同色簇：`--prefer darkness` 恰好复现了 Noctalia 的深色结果（`#bcc2ff`），浅色却给出 `#006a65`，桌面渲染的是 `#276561`，登录界面的强调色因此明显不同。现在改用 `noctalia theme <壁纸> --scheme <theme.wallpaper_scheme> --light|--dark`，与桌面同一实现，数值一致（浅色 `primary #276561`、`background #f8faf8`）；Noctalia 输出的 74 个角色覆盖了登录器读的 30 个，所以不再挑角色。
 - **必须声明 `currentThemeName = "dynamic"`：** 登录器只在主题为 `dynamic` 时加载 `colors.json`（`quickshell/Common/Theme.qml` 的 `applyGreeterTheme()` 在 `themeName !== dynamic` 时直接返回），而 `dux-qml-common` 的 `SharedSettingsSpec.js` 把该键默认成 `"purple"`。只放调色板文件而不声明这个键，登录界面会一直用 M3 基线紫（`#6750A4` / `#D0BCFF`），看上去像「调色板没有生效」。
