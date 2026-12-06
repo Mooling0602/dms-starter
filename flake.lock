@@ -113,11 +113,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796529137,
-        "narHash": "sha256-OHAoK4BU1xKIvMrU3Ea3lSRFWlD0no5tgu8S6TEMj9k=",
+        "lastModified": 1796537918,
+        "narHash": "sha256-ATNOJGAq6tmYF2EVs/Fg/Gya6By2lWpuB+Gm48QMutc=",
         "owner": "AvengeMedia",
         "repo": "dankcalendar",
-        "rev": "eb09e0df20d3e34bbfee838489dfd356e79e9a5a",
+        "rev": "f955d2864ba69fef2247da82ed003199cf3f727d",
         "type": "github"
       },
       "original": {
@@ -176,11 +176,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796529103,
-        "narHash": "sha256-GC/Lu5JH+qGJnweynwGdlqC5W91jRUBQbv8JNEeiOVI=",
+        "lastModified": 1796540316,
+        "narHash": "sha256-oGcqRjb10YyIPxe5SJj4E56pZ231d03QCZD/YqbiT3g=",
         "owner": "AvengeMedia",
         "repo": "DankMaterialShell",
-        "rev": "9ba78c84f6d06b16803d853507e2042c2c8877b5",
+        "rev": "82b217fbbbbe918c075147ab6158ce5b8c533101",
         "type": "github"
       },
       "original": {
@@ -197,11 +197,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796528592,
-        "narHash": "sha256-pmGfGtW04UczSCh4mQKQMULbVR+lDTJ2WG252MIAkEs=",
+        "lastModified": 1796536793,
+        "narHash": "sha256-z4bkjR8lq1PjwSVxa921arzBBS7WXLBm40NVdXTsfbg=",
         "owner": "duxlabs-dev",
         "repo": "dux-qt-base",
-        "rev": "fd3f447a053e46a7ba52ac662e4f997c6ffe579f",
+        "rev": "6c2af17391fb74b518e836e5731cb48efdebef2f",
         "type": "github"
       },
       "original": {
@@ -218,11 +218,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796528592,
-        "narHash": "sha256-pmGfGtW04UczSCh4mQKQMULbVR+lDTJ2WG252MIAkEs=",
+        "lastModified": 1796536793,
+        "narHash": "sha256-z4bkjR8lq1PjwSVxa921arzBBS7WXLBm40NVdXTsfbg=",
         "owner": "duxlabs-dev",
         "repo": "dux-qt-base",
-        "rev": "fd3f447a053e46a7ba52ac662e4f997c6ffe579f",
+        "rev": "6c2af17391fb74b518e836e5731cb48efdebef2f",
         "type": "github"
       },
       "original": {
@@ -258,11 +258,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796536730,
-        "narHash": "sha256-tfpQWC+Viy4qxdUMXpY679gTqjqNi6y2mdyfAnG7GFM=",
+        "lastModified": 1796543569,
+        "narHash": "sha256-MXMyQYQPWA89fi2MNbHBFSEN26JdTbNouQIj/4+gnpY=",
         "owner": "ELY-Open-Source",
         "repo": "ElyOffice",
-        "rev": "4ec023be311c7850d069f12735deb6581f79bd74",
+        "rev": "a225e472f89dc0f871b339c16da31d9b35901456",
         "type": "github"
       },
       "original": {
@@ -412,11 +412,11 @@
         "systems": "systems_2"
       },
       "locked": {
-        "lastModified": 1796518044,
-        "narHash": "sha256-OyqZFZYI/NJeA0bCziRJhb6/Ozx7G4W2CzndVd3Icrw=",
+        "lastModified": 1796539101,
+        "narHash": "sha256-GdbvJgIiMohnFfsPAjgdZemY50qJgypTSupd6pDVfns=",
         "owner": "numtide",
         "repo": "llm-agents.nix",
-        "rev": "caba1f7d6944fd2b1be09c10bdc03c8a0b9197c2",
+        "rev": "08b7e31f36a9e1edbbe03075e53bf384193cb41d",
         "type": "github"
       },
       "original": {
