@@ -1,9 +1,8 @@
 # Host specific configuration for the umbriel-with-noctalia desktop on
 # mooling-laptop.
 #
-# The desktop is not selected by default: hosts/mooling-laptop/default.nix still
-# points at noctalia-with-niri. Switch the `desktop` let binding to
-# "umbriel-with-noctalia" to try this layer, and switch it back to return.
+# hosts/mooling-laptop/default.nix selects this layer through its `desktop` let
+# binding; switch that binding back to "noctalia-with-niri" to return.
 #
 # The keyboard backlight unit is reused from the sibling host directory instead
 # of being copied: it only watches Noctalia's color scheme and writes sysfs, so
@@ -13,6 +12,7 @@
   imports = [
     ../../../../modules/desktop/umbriel-with-noctalia/system.nix
     ../noctalia-with-niri/keyboard-backlight-sync.nix
+    ./umbriel-gpu.nix
   ];
 
   home-manager.sharedModules = [ ./umbriel-host.nix ];

@@ -18,8 +18,10 @@ files = [ "host.toml", "noctalia.toml" ]
 show_cheatsheet = false
 xwayland = true
 
-# The session renders on the NVIDIA card while the internal panel stays wired
-# to Intel, a composed NVIDIA output without explicit synchronization. The
+# When the host sets WLR_RENDER_DRM_DEVICE (mooling-laptop does, in
+# hosts/<host>/desktop/umbriel-with-noctalia/umbriel-gpu.nix) the session
+# renders on the NVIDIA card while the internal panel stays wired to Intel.
+# Such composed outputs have no explicit synchronization timeline, so the
 # workaround waits for GPU completion instead of trusting implicit sync.
 nvidia_sync_workaround = true
 
