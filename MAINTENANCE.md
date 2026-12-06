@@ -489,6 +489,15 @@
 - **移除条件：** Noctalia 需要版本新于 nixpkgs 的 Umbriel 特性时，改为新增 `github:noctalia-dev/umbriel/cachix` input（不 follows nixpkgs）并切回上游模块；届时恢复 Cachix 的 `extra-substituters` 与公钥。
 - **复查方法：** `nix path-info --store https://cache.nixos.org <config.programs.umbriel.package.outPath>` 应成功；`nix eval ... .config.programs.umbriel.package.version` 应输出 nixpkgs 的版本串；重建日志不应本地编译 `umbriel`。
 
+### Umbriel 在 NVIDIA 上渲染的尝试失败（本机）
+
+- **位置：** 曾由 `hosts/mooling-laptop/desktop/umbriel-with-noctalia/umbriel-gpu.nix` 给 `umbriel.service` 设置 `WLR_RENDER_DRM_DEVICE=/dev/dri/by-path/pci-0000:01:00.0-render`，本次已回退。
+- **原因：** 内屏 `eDP-1` 接在 Intel 卡上，Umbriel 默认在 Intel 上合成。录屏时 Intel 同时承担合成、KMS 捕获与 VAAPI 编码，1440p60 下会卡顿；因此尝试只把合成移到 RTX 3050。
+- **结果：** 登录后黑屏。日志（`journalctl --user -u umbriel -b -1`）显示渲染器确实切到了 NVIDIA：出现 `Opening DRM render node '...' from WLR_RENDER_DRM_DEVICE` 与 `EGL vendor: NVIDIA`，随后是 `GL_INVALID_OPERATION ... EGLImage not supported`、`Failed to create FBO`、`output 'eDP-1': failed to commit configured state`。wlroots 的 DRM 后端用扫描输出 GPU 的 GBM 缓冲创建 EGLImage，要求渲染器与扫描输出在同一 GPU；NVIDIA 的 EGL 无法导入 Intel 缓冲，上游也没有跨 GPU 拷贝路径。
+- **当前处理：** 删除该 unit 覆盖，保持 Intel 渲染。`nvidia_sync_workaround` 保留，但对 Intel 渲染器不生效。
+- **重试条件：** Umbriel/SceneFX 或其 wlroots 分支实现跨 GPU 渲染（渲染节点与扫描输出节点分离时自动拷贝）后再试；重试时重新加 unit 环境并核对上述日志。
+- **录屏替代：** 不改渲染器，先从合成负载与编码档位入手。录制时用 `umbriel msg config set appearance.blur.enabled false` 临时关模糊，结束用 `config unset` 恢复；同时降低 `gpu-screen-recorder` 的编码档位（`-k h264`、`-q medium`、`-tune performance`）或帧率。实测有效的组合再写进 `region-record`。
+
 ### Umbriel 配色改用自定义模板而非官方内置模板（Noctalia 层）
 
 - **位置：** `modules/desktop/umbriel-with-noctalia/default.nix` 的 `user.umbriel-colors`；载荷是同目录的 `umbriel-palette.toml`，输出 `~/.config/umbriel/noctalia.toml`；`umbriel-config.toml` 以 `[include.optional]` 引入它。

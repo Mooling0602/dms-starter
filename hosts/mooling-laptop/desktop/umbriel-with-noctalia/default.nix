@@ -12,7 +12,6 @@
   imports = [
     ../../../../modules/desktop/umbriel-with-noctalia/system.nix
     ../noctalia-with-niri/keyboard-backlight-sync.nix
-    ./umbriel-gpu.nix
   ];
 
   home-manager.sharedModules = [ ./umbriel-host.nix ];
