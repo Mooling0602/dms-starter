@@ -120,7 +120,7 @@ index bd29872..724c4c6 100644
  		if (!wlr_buffer_get_dmabuf(state->buffer, &dmabuf)) {
  			wlr_drm_conn_log(conn, WLR_DEBUG, "Buffer is not a DMA-BUF");
 diff --git a/backend/drm/renderer.c b/backend/drm/renderer.c
-index af9908e..a2fb8f2 100644
+index af9908e..040fe48 100644
 --- a/backend/drm/renderer.c
 +++ b/backend/drm/renderer.c
 @@ -1,5 +1,10 @@
@@ -254,18 +254,27 @@ index af9908e..a2fb8f2 100644
  struct wlr_buffer *drm_surface_blit(struct wlr_drm_surface *surf,
  		struct wlr_buffer *buffer,
  		struct wlr_drm_syncobj_timeline *wait_timeline, uint64_t wait_point) {
-@@ -100,6 +204,11 @@ struct wlr_buffer *drm_surface_blit(struct wlr_drm_surface *surf,
+@@ -99,9 +203,18 @@ struct wlr_buffer *drm_surface_blit(struct wlr_drm_surface *surf,
+ 		return NULL;
  	}
  
- 	struct wlr_texture *tex = wlr_texture_from_buffer(renderer, buffer);
-+	if (tex == NULL && surf->renderer->readback_renderer != NULL) {
-+		wlr_log(WLR_DEBUG, "Falling back to CPU copy for multi-GPU blit");
+-	struct wlr_texture *tex = wlr_texture_from_buffer(renderer, buffer);
++	struct wlr_texture *tex;
++	if (surf->renderer->readback_renderer != NULL) {
++		// The scanout GPU cannot import the render GPU's buffer, so don't
++		// attempt the import and flood the log with EGL failures.
++		wlr_log(WLR_DEBUG, "Using CPU copy for multi-GPU blit");
 +		tex = drm_surface_cpu_copy_texture(surf->renderer, buffer,
 +			wait_timeline, wait_point);
++	} else {
++		tex = wlr_texture_from_buffer(renderer, buffer);
 +	}
  	if (tex == NULL) {
- 		wlr_log(WLR_ERROR, "Failed to import source buffer into multi-GPU renderer");
+-		wlr_log(WLR_ERROR, "Failed to import source buffer into multi-GPU renderer");
++		wlr_log(WLR_ERROR, "Failed to prepare source buffer for multi-GPU blit");
  		return NULL;
+ 	}
+ 
 diff --git a/include/backend/drm/renderer.h b/include/backend/drm/renderer.h
 index 2cf98fd..70ecbdc 100644
 --- a/include/backend/drm/renderer.h

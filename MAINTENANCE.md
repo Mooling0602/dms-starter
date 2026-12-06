@@ -489,14 +489,14 @@
 - **移除条件：** Noctalia 需要版本新于 nixpkgs 的 Umbriel 特性时，改为新增 `github:noctalia-dev/umbriel/cachix` input（不 follows nixpkgs）并切回上游模块；届时恢复 Cachix 的 `extra-substituters` 与公钥。
 - **复查方法：** `nix path-info --store https://cache.nixos.org <config.programs.umbriel.package.outPath>` 应成功；`nix eval ... .config.programs.umbriel.package.version` 应输出 nixpkgs 的版本串；重建日志不应本地编译 `umbriel`。
 
-### Umbriel 在 NVIDIA 上渲染的 CPU copy 补丁（实验，本机）
+ ### Umbriel 在 NVIDIA 上渲染的 CPU copy 补丁（本机）
 
 - **位置：** `patches/wlroots-0.20-mgpu-cpu-copy.patch`；`modules/desktop/umbriel-with-noctalia/system.nix` 用 `wlroots_0_20.overrideAttrs` 应用补丁，再用 `pkgs.umbriel.override { wlroots_0_20 = ...; }` 生成带补丁的 Umbriel；主机侧 `hosts/mooling-laptop/desktop/umbriel-with-noctalia/umbriel-gpu.nix` 设置 `WLR_RENDER_DRM_DEVICE` 与 `WLR_DRM_MGPU_CPU_COPY=1`。
 - **原因：** 内屏 `eDP-1` 接在 Intel 卡上。实测 NVIDIA 无法导入 Intel 的 dma-buf，Intel 也无法导入 NVIDIA 的 tiled dma-buf，NVIDIA GBM 又拒绝分配 LINEAR，所以两个方向都没有零拷贝路径。niri 能用 NVIDIA 渲染，是 Smithay 的 `MultiRenderer` 在找不到共同 modifier 时回退到 CPU copy，不是直接跨 GPU 扫描。
-- **补丁内容：** wlroots 0.20.2 的 `wlr_allocator_autocreate` 在开关打开时优先用渲染器的 DRM fd 分配输出缓冲；主 DRM backend 也初始化 mgpu renderer，并额外用 `WLR_RENDER_DRM_DEVICE` 建一个 NVIDIA readback renderer；`drm_surface_blit` 在扫描 GPU 导入源缓冲失败时，用 readback renderer `wlr_texture_read_pixels` 读回，再用扫描 GPU 的 renderer 上传并 blit；`drm_connector_prepare` 在 CPU copy 模式下跳过扫描 GPU 的 modifier 检查。
+ - **补丁内容：** wlroots 0.20.2 的 `wlr_allocator_autocreate` 在开关打开时优先用渲染器的 DRM fd 分配输出缓冲；主 DRM backend 也初始化 mgpu renderer，并额外用 `WLR_RENDER_DRM_DEVICE` 建一个 NVIDIA readback renderer；CPU copy 模式下输出格式集合改用 readback renderer 的 render formats，`drm_surface_blit` 不再尝试让扫描 GPU 导入源缓冲，而是直接用 readback renderer 以 `DRM_FORMAT_ARGB8888` 读回，再用扫描 GPU 的 renderer 上传并 blit；`drm_connector_prepare` 在 CPU copy 模式下跳过扫描 GPU 的 modifier 检查。
 - **代价：** 2560x1440 每帧约 14.7 MB，60 Hz 约 0.9 GB/s 读加写，165 Hz 约 2.4 GB/s 读加 2.4 GB/s 写。拷贝是同步的、发生在合成器提交路径上，可能增加延迟；高刷新率或重负载下若卡顿，优先降到 60 Hz 或减少模糊，再考虑 PBO、脏区、缓存 staging buffer 等优化。
 - **开关与回退：** `WLR_DRM_MGPU_CPU_COPY` 由 `env_parse_bool` 解析，设 `0` 只关闭补丁的拷贝路径，但 `WLR_RENDER_DRM_DEVICE` 仍会把渲染器切到 NVIDIA，所以完整回退是删除 `umbriel-gpu.nix` 的 import 后重建。黑屏时切 `getty@tty2`。
-- **验证：** 登录后 `journalctl --user -u umbriel -b` 应出现 `Opening DRM render node ... from WLR_RENDER_DRM_DEVICE`；`nvidia-smi` 应能看到 Umbriel 使用显存。若仍黑屏，日志会给出 `Failed to import source buffer into CPU copy renderer`、`Failed to read pixels` 或 `Failed to upload CPU copy buffer` 之一。`systemctl --user show umbriel.service -p Environment` 应含两个变量。
+ - **验证：** 已在 generation 38 登录成功，`nvidia-smi` 的进程列表能看到 `umbriel` 使用 NVIDIA 显存；`systemctl --user show umbriel.service -p Environment` 应含两个变量；日志不应再出现 `Failed to pick primary buffer format`、`Unsupported CPU copy read format` 或每帧重复的 `eglCreateImageKHR` 错误。若黑屏，优先看 `Failed to import source buffer into CPU copy renderer`、`Failed to read pixels`、`Failed to upload CPU copy buffer` 或 `Failed to prepare source buffer for multi-GPU blit`。
 - **录屏边界：** 即使合成移到 NVIDIA，`gpu-screen-recorder` 仍按 eDP-1 连接的 Intel 做 KMS 捕获和 VAAPI 编码，不会自动改用 NVENC；要 NVENC 仍应使用 OBS 加 PipeWire 屏幕捕获。此补丁只改善合成路径。
 - **上游：** wlroots 的 multi-GPU 复制路径见 MR [!4556](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/4556) 与 [!4055](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/4055)；两者仍未合并，且假设 dma-buf 可跨 GPU 导入。NVIDIA 的 dma-buf 限制见 [open-gpu-kernel-modules#243](https://github.com/NVIDIA/open-gpu-kernel-modules/discussions/243)。
 - **移除条件：** wlroots 上游实现可用的跨 GPU CPU copy（或 NVIDIA 驱动支持导入 Intel dma-buf），或决定切回 `noctalia-with-niri`。届时删除补丁、`system.nix` 的 override 与主机 env 文件。
