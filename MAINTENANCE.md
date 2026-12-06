@@ -32,7 +32,7 @@
 - **当前处理：** 包经 `nix-packages` 输入进入 `pkgs`；门户路由在 `common` 与 `niri` 两个 section 中把 `InputCapture` 与 `Clipboard` 指向 `niri-input`；`Clipboard` 必须一并路由，否则剪贴板门户会挂到未创建该会话的后端上，客户端随后陷入 create/destroy 死循环。D-Bus 激活单元在 Home Manager 中显式声明，以去掉上游的 `ConditionEnvironment=WAYLAND_DISPLAY`（条件不成立时 systemd 会静默跳过该单元，D-Bus 只报服务名不可激活）。niri 侧的 `Mod+Shift+Space allow-inhibiting=false` 绑定调用 `niri-input-portal --release`：捕获期间指针被锁、键盘被独占，而 niri 会先于客户端处理自己的绑定，因此这是唯一可靠的逃生出口；`dms setup` 重新生成 `config.kdl` 后需要重新添加该绑定。
 - **本地补丁：** `fix-eis-device-region.patch` 让后端下发 `ei_device.region`。上游从不下发，而这是 libei 客户端唯一能确定"本机屏幕"尺寸的信息：缺失时 Deskflow 保持 1×1 的屏幕模型，每次捕获激活的光标位置都被压到 `(0, 0)`，该点先满足上边缘判定，于是下边缘与右边缘成为死代码：客户端配在本机下方或右侧时指针切不过去，配在上方反而能用。补丁在 `ConnectToEIS` 时取一次输出布局并集，在创建每个 device 的回调里、`ei_device.done` 之前下发；顺序是硬要求，libei 只在构建 device 时读取 region，协议中没有 region 事件，晚发等同于没发。
 - **上游：** [Qingswe/niri-input-portal](https://github.com/Qingswe/niri-input-portal)；缺口跟踪：niri [#823](https://github.com/YaLTeR/niri/issues/823)（自 2024-11 起 open）、[#1966](https://github.com/YaLTeR/niri/pull/1966)（未合并）。region 必须在 `ei_device.done` 之前下发的旁证是 mutter 的 `483601844b4c72fc34b1818a59fef7879cdb5238`（"backends/eis-client: Do not add device before adding EIS regions"）。
-- **移除条件：** 分两层。补丁层：上游自行下发 `ei_device.region` 后即可删掉 `fix-eis-device-region.patch` 与 `package.nix` 中的 `patches` 一行，包本身继续保留。整包层：niri 自行实现 InputCapture 门户（#823 关闭，或 #1966 及后续工作合并），或该后端被 nixpkgs 收录；此时再移除 overlay 条目、`extraPortals` 中的包、两条门户路由与 systemd 单元。
+- **移除条件：** 分两层。补丁层：上游自行下发 `ei_device.region` 后即可删掉 `fix-eis-device-region.patch` 与 `package.nix` 中的 `patches` 一行，包本身继续保留。整包层：niri 自行实现 InputCapture 门户（#823 关闭，或 #1966 及后续工作合并），或该后端被 nixpkgs 收录；此时再移除 overlay 条目、`extraPortals` 中的包、两条门户路由与 systemd 单元。Umbriel 桌面层不需要这个后端：Umbriel 自带 `xdg-desktop-portal-umbriel` 并实现 InputCapture v2，该层既不路由 InputCapture/Clipboard，也没有 `Mod+Shift+Space` 逃生键。
 - **复查方法：** 重建并重启 `xdg-desktop-portal` 后读取门户能力值，接入后应为 `u 3`（keyboard | pointer），未接入时为 `u 0`：
 
   ```fish
@@ -479,6 +479,48 @@
 - **上游：** [srinivasr/nirimod](https://github.com/srinivasr/nirimod)（MIT，GTK4/libadwaita）；窗口规则页面在 `nirimod/pages/window_rules.py`（Add Window Rule / Add Layer Rule）。相邻替代：`xoalt/mangomod`（面向 mangowc）、`enricolo4/niri-config-gui`，功能均不及 NiriMod。
 - **移除条件：** Noctalia 提供内置的窗口规则编辑器（或插件市场出现等价插件），即可删掉这个覆盖；届时应优先用上游图形编辑器写同一份 `custom.kdl`。
 - **复查方法：** `nix build .#nixosConfigurations.vmware.config.system.build.toplevel` 后 `strace -f -e trace=execve -s 400 "$(command -v nirimod)" --help 2>&1 | grep nirimod-wrapped`，参数列表应含 `--config=/home/<user>/.config/niri-noctalia/custom.kdl` 且**不含**引号；`nirimod --version` 应为 `NiriMod 0.5.0`。图形侧保存后跑 `./scripts/backup.sh niri-custom-snapshot mooling` 再 `git diff`，应只出现新增的节点而注释仍在；`ls -l ~/.config/niri-noctalia/config.kdl` 应仍是 store 符号链接、内容未被改写。
+
+### Umbriel 直接使用 nixpkgs 的包与 NixOS 模块
+
+- **位置：** `modules/desktop/umbriel-with-noctalia/system.nix` 的 `programs.umbriel.enable`；主机包与门户包来自锁定 nixpkgs 的 `pkgs.umbriel` 与 `pkgs.xdg-desktop-portal-umbriel`，不新增 flake input。
+- **影响：** 上游 flake 的 `cachix` 分支缓存只对应它自己锁定的 nixpkgs 提交；若新增 input 并让它跟随本仓库 nixpkgs，推导哈希改变、缓存失效，会触发 C++23 的 `umbriel` 与 `umbrielfx` 本地编译，闭包里还会多一份完整 nixpkgs。锁定 nixpkgs 已经收录这两个包和 `programs.wayland.umbriel` 模块，`cache.nixos.org` 有二进制。
+- **当前处理：** 直接用 nixpkgs 的模块、包与 Home Manager 无关配置：`system.nix` 启用模块并完成会话、门户与 systemd 单元接线，`umbriel.nix` 只通过 `xdg.configFile` 安装配置。代价是版本跟随 nixpkgs（当前 `0-unstable-2026-11-18`），可能落后上游 `main`；trial 阶段可以接受。
+- **上游：** Umbriel 安装文档的 NixOS 一节（<https://github.com/noctalia-dev/umbriel/blob/main/docs/user/installation.md>）与 nixpkgs 模块 `nixos/modules/programs/wayland/umbriel.nix`。
+- **移除条件：** Noctalia 需要版本新于 nixpkgs 的 Umbriel 特性时，改为新增 `github:noctalia-dev/umbriel/cachix` input（不 follows nixpkgs）并切回上游模块；届时恢复 Cachix 的 `extra-substituters` 与公钥。
+- **复查方法：** `nix path-info --store https://cache.nixos.org <config.programs.umbriel.package.outPath>` 应成功；`nix eval ... .config.programs.umbriel.package.version` 应输出 nixpkgs 的版本串；重建日志不应本地编译 `umbriel`。
+
+### Umbriel 配色改用自定义模板而非官方内置模板（Noctalia 层）
+
+- **位置：** `modules/desktop/umbriel-with-noctalia/default.nix` 的 `user.umbriel-colors`；载荷是同目录的 `umbriel-palette.toml`，输出 `~/.config/umbriel/noctalia.toml`；`umbriel-config.toml` 以 `[include.optional]` 引入它。
+- **影响：** Noctalia 5.6.0 自带的 `umbriel` 内置模板除了渲染 `noctalia.toml`，其 `apply.sh` 还会就地改写 `~/.config/umbriel/config.toml` 追加 include。本层的 `config.toml` 由 Home Manager 写成只读 store 符号链接，改写要么失败，要么把声明式文件替换成本地副本。
+- **当前处理：** 只复用模板载荷的渲染，`builtin_ids` 不列 `umbriel`；`user.umbriel-colors` 没有 `post_hook`，只写独立文件，include 由声明式配置自己声明。
+- **上游：** `noctalia/assets/templates/umbriel/apply.sh`；模板文档 <https://docs.noctalia.dev/noctalia/templates/official/umbriel/>。
+- **移除条件：** 上游 `apply.sh` 改为只写独立文件，或 Home Manager 模块允许把 include 声明进 `settings`。
+- **复查方法：** 会话内 `ls -l ~/.config/umbriel/config.toml` 仍应是指向 store 的符号链接，`~/.config/umbriel/noctalia.toml` 应存在且含 `[colors]`；`umbriel config validate` 通过。
+
+### 两个 Noctalia 桌面层共用主题栈模块
+
+- **位置：** `modules/desktop/umbriel-with-noctalia/default.nix` 直接导入 `../noctalia-with-niri/` 下的 `terminal.nix`、`ui.nix`、`fcitx-theme-sync.nix` 与 `theme-auto.nix`；主机侧 `keyboard-backlight-sync.nix` 也从 sibling 主机目录导入。
+- **影响：** 这四份模块只依赖 Noctalia 的模板输出、配色文件与 systemd 单元，与合成器无关；复制会带来两份会漂移的样式表、fcitx 重着色脚本和壁纸钩子。
+- **当前处理：** 明确共享，模块注释里提到 niri 的地方只作为来源说明；改这四份文件必须同时验证两个桌面层。
+- **移除条件：** 抽出独立的 `modules/desktop/noctalia-common/` 时，改为两层各自导入公共目录。
+- **复查方法：** 两个 desktop 的 `config.system.build.toplevel.drvPath` 都应能求值；切到 Umbriel 后 GTK 毛玻璃、fcitx 候选窗配色、壁纸随模式切换三项应照常工作。
+
+### dux-greeter 仍然依赖 niri（Umbriel 层）
+
+- **位置：** `modules/desktop/umbriel-with-noctalia/system.nix` 的 `programs.niri.enable = true`；登录器配置从 sibling 的 `greeter.nix` 导入。
+- **影响：** dux-greeter 的 NixOS 模块断言 `compositor.name = "niri"` 对应的合成器已启用，登录界面本身就跑在 niri 里。这会让 `programs.niri` 额外注册一个 stock niri 会话入口。
+- **当前处理：** 只启用 niri 供登录器使用，不设 `NIRI_CONFIG`、不声明用户 niri 单元，因此登录后的 niri 会话是 nixpkgs 默认配置，不是 noctalia-with-niri 的声明式配置。
+- **移除条件：** dux-greeter 支持 Umbriel，或其自带合成器能在本机 NVIDIA 与 vmwgfx 上工作。
+- **复查方法：** 登录器会话列表应出现 Umbriel；登录后 `systemctl --user status umbriel` 应为 active，`journalctl --user -u umbriel` 应出现配置加载与 sockets ready；`systemctl --user show niri.service -p Environment` 不应含 `NIRI_CONFIG`。
+
+### Umbriel 下 `~/.Xresources` 不再自动合入 Xwayland（Xft.dpi 缺口）
+
+- **位置：** `modules/home/defaults/theme.nix` 的 `Xft.dpi`；niri 层由 `niri-config.kdl` 的 `spawn-at-startup` 循环合入。
+- **影响：** Umbriel 的 Xwayland 是懒启动，且没有等 X 服务器就绪的启动钩子，所以 WPS 等直接读 Xft.dpi 的 X11 应用可能拿到默认 DPI。`xwayland_xsettings` 已通过 XSETTINGS 公布接口缩放与光标主题，但覆盖不到只读 X resources 的应用。
+- **当前处理：** 暂不声明启动钩子，保持配置简单；需要时手工 `xrdb -merge ~/.Xresources`。
+- **移除条件：** 找到 Umbriel 在 Xwayland 启动后的钩子（事件或语义明确为后台执行的 autostart），或确认相关应用已改读 XSETTINGS。
+- **复查方法：** 打开一个 X11 应用后 `xrdb -query | grep Xft.dpi` 应输出 `96 * displayScale`；对照 WPS 界面字号是否变小。
 
 ### Wine 的 PipeWire 与 WoW64 兼容层
 

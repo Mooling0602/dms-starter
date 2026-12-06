@@ -1,8 +1,8 @@
 { config, lib, pkgs, ... }:
 
-# Home-manager module, has been imported in noctalia-with-niri.
+# Home-manager module, imported by both Noctalia desktop layers.
 #
-# Terminal theming for the Noctalia/niri desktop session only.
+# Terminal theming for the Noctalia desktop layers.
 #
 # Noctalia's built-in templates render the current palette into a per-terminal
 # theme file and then try to add the include to the terminal's own config:
@@ -27,10 +27,10 @@
 # runs `ghostty +validate-config` whenever .config/ghostty/config changes, and
 # that command exits nonzero while the theme file is absent. The activation
 # script runs under `set -e`, so the whole activation stops there and every
-# later entry is skipped, including reloadSystemd and the seedNiriCustomConfig
-# step in niri.nix. The theme is therefore seeded below, once and only while
-# absent, and ordered before onFilesChange; the shell overwrites the
-# placeholder with the rendered palette when the session starts.
+# later entry is skipped, including reloadSystemd and any later seeding steps.
+# The theme is therefore seeded below, once and only while absent, and ordered
+# before onFilesChange; the shell overwrites the placeholder with the rendered
+# palette when the session starts.
 #
 # The terminals themselves, their fonts and every desktop-independent
 # preference live in modules/home/defaults/terminal.nix. Home Manager merges

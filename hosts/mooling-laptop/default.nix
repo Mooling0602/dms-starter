@@ -6,7 +6,7 @@ let
   # config.my.desktop here would recurse infinitely.
   # desktop = "dms-with-niri";
   # desktop = "kde-plasma";
-  desktop = "noctalia-with-niri";
+  desktop = "umbriel-with-noctalia";
 in
 
 {

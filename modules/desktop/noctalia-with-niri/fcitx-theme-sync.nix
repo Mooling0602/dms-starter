@@ -1,12 +1,12 @@
 { pkgs, ... }:
 
-# Home-manager module, has been imported in noctalia-with-niri.
+# Home-manager module, imported by both Noctalia desktop layers.
 #
 # Noctalia light/dark sync for the Fcitx5 Plasma candidate window.
 #
 # Fcitx5's experimental `plasma` Classic UI theme follows the Plasma Shell SVG
-# theme and ignores the palette Noctalia publishes over the portal, so in a niri
-# session it falls back to white breeze-light with a fixed blue highlight.
+# theme and ignores the palette Noctalia publishes over the portal, so in these
+# sessions it falls back to white breeze-light with a fixed blue highlight.
 # Noctalia has no Fcitx5 template of its own (its built-in catalog covers
 # terminals, editors, compositors, GTK/Qt and KColorScheme), so the theme is
 # derived from the KColorScheme template output at

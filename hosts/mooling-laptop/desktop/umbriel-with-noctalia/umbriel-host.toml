@@ -1,0 +1,17 @@
+# Host specific Umbriel settings for mooling-laptop.
+#
+# Included last by the shared config, so these values win. The panel offers only
+# 2560x1440@165.003 and 2560x1440@40.002, and the exact mode string matters
+# because Umbriel would otherwise request an unadvertised mode, fall back to the
+# preferred one and log a warning.
+#
+# VRR: niri ran with variable-refresh-rate on-demand, which only enables it for
+# windows that ask for it. Umbriel has no per-window request policy, so
+# "fullscreen" is the closest equivalent: adaptive sync turns on while the
+# active workspace holds a fullscreen window.
+
+[output.eDP-1]
+mode = "2560x1440@165.003"
+scale = 1.5
+position = [ 0, 0 ]
+vrr = "fullscreen"

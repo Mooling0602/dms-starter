@@ -126,6 +126,17 @@ Noctalia 按目录读配置：`~/.config/noctalia/*.toml` 先读，界面写入�
 
 - **polkit 认证代理由 Noctalia 自带，上游默认关闭**：`shell.polkit_agent` 默认 `false`，本层在 `default.nix` 里显式开启。本层没有导入 niri-flake 的 Home Manager 模块，所以不存在 `niri-flake-polkit` 单元，也没有第二个候选代理，会话里的图形授权全部由它回答。核对命令：`noctalia config export | grep polkit` 应包含 `polkit_agent = true`，且 `journalctl --user -u noctalia | grep polkit` 应出现 `registered Polkit authentication agent at /org/noctalia/PolkitAuthenticationAgent` 与 `polkit authentication agent active`。注意代理不占用系统总线上的知名名字：`busctl --system ... GetNameOwner s org.freedesktop.PolicyKit1.AuthenticationAgent` 会答 `The name does not have an owner`，它是经 Authority 的注册接口挂上去的，判断代理是否存在要看日志而不是这个名字。图形设置里仍可在 Security 分组关闭它，界面写的是 `~/.local/state/noctalia/settings.toml`，优先级高于本层的 `config.toml`。
 
+## umbriel-with-noctalia 桌面层（试验）
+
+`modules/desktop/umbriel-with-noctalia/` 与 `noctalia-with-niri` 并列：同一套 Noctalia 外观，合成器换成 Noctalia 团队的 Umbriel。**默认不启用**，`hosts/mooling-laptop/default.nix` 顶部的 `desktop` let 仍指向 `noctalia-with-niri`；试用时把它改成 `umbriel-with-noctalia`，并确认 `hosts/mooling-laptop/desktop/umbriel-with-noctalia/` 存在，重建后登录界面会多出 Umbriel 会话。改回只需还原这一行。
+
+- **配置是真实 TOML**：`umbriel.nix` 通过 `xdg.configFile` 把 `umbriel-config.toml` 安装成只读的 `~/.config/umbriel/config.toml`（本层不导入上游 Home Manager 模块）。主机输出放在 `hosts/<host>/desktop/umbriel-with-noctalia/umbriel-host.toml`，通过同目录 `umbriel-host.nix` 覆盖 layer 的 `host.toml`（`lib.mkForce`），由配置末尾的 `[include.optional]` 引入。Noctalia 的调色板由 `user.umbriel-colors` 模板渲染到 `noctalia.toml`，不启用官方 `umbriel` 内置模板，原因见 `MAINTENANCE.md`。
+- **构建期校验**：`system.nix` 用本层安装的同一份 Umbriel 二进制对 `umbriel-config.toml` 跑 `umbriel config validate`，校验后的文件经 `home-manager.extraSpecialArgs` 交给 `umbriel.nix` 安装。主机 TOML 不在构建期校验，改动后应在会话里跑一次 `umbriel config validate`。
+- **共享模块**：`terminal.nix`、`ui.nix`、`fcitx-theme-sync.nix`、`theme-auto.nix` 从 `noctalia-with-niri` 导入，不复制；主机侧键盘背光单元也从 sibling 主机目录导入。改这些文件要同时验证两个桌面层。
+- **门户**：NixOS 模块安装 `xdg-desktop-portal-umbriel`；`xdg-portals.nix` 把 ScreenCast、Screenshot、InputCapture 与 GlobalShortcuts 指过去，因此本层不需要 `niri-input-portal`，也没有 `Mod+Shift+Space` 逃生键。
+- **登录器仍依赖 niri**：dux-greeter 以 niri 渲染登录界面，所以本层启用 `programs.niri`，但不设 `NIRI_CONFIG`、不启动用户 niri 会话；登录器会额外列出一个 stock niri 会话入口。
+- **包与模块来自 nixpkgs**：锁定 nixpkgs 已收录 `umbriel`、`xdg-desktop-portal-umbriel` 与 `programs.wayland.umbriel`，不新增 flake input，也就能命中 `cache.nixos.org`。版本跟随 nixpkgs，若需要更新于 nixpkgs 的特性再评估上游 `cachix` 分支，原因与复查方法见 `MAINTENANCE.md`。
+
 ## 已修复的关键问题
 
 | 问题 | 方案 |

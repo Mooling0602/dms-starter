@@ -1,0 +1,7 @@
+# Default host specific Umbriel settings for the umbriel-with-noctalia
+# desktop.
+#
+# config.toml includes this file through [include.optional], so anything here
+# overrides the shared defaults. It is intentionally empty: output names, modes
+# and scales are machine specific, and hosts replace the whole file through
+# hosts/<host>/desktop/umbriel-with-noctalia/umbriel-host.toml.

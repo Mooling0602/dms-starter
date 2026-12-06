@@ -1,0 +1,233 @@
+# Declarative Umbriel configuration for the umbriel-with-noctalia desktop.
+#
+# Installed read-only at ~/.config/umbriel/config.toml by the Home Manager
+# module. Includes resolve relative to this file, hosts override outputs through
+# host.toml and Noctalia renders the live palette into noctalia.toml; both are
+# optional so a missing palette costs only the colors.
+#
+# Most keys apply on save; the ones that need a restart are noted in the
+# upstream documentation. Check edits with `umbriel config validate`.
+
+[include.optional]
+files = [ "host.toml", "noctalia.toml" ]
+
+[general]
+# Noctalia is a systemd user service on graphical-session.target, so it is not
+# listed in autostart. The cheatsheet stays off to match the niri session, which
+# skipped its hotkey overlay at startup.
+show_cheatsheet = false
+xwayland = true
+
+# The session renders on the NVIDIA card while the internal panel stays wired
+# to Intel, a composed NVIDIA output without explicit synchronization. The
+# workaround waits for GPU completion instead of trusting implicit sync.
+nvidia_sync_workaround = true
+
+[environment]
+XCURSOR_THEME = "breeze_cursors"
+XCURSOR_SIZE = "24"
+
+[input.keyboard]
+layout = "cn"
+repeat_rate = 25
+repeat_delay = 600
+numlock_toggle = true
+track_layout = "global"
+
+[input.touchpad]
+tap = true
+natural_scroll = true
+disable_while_typing = true
+accel_profile = "adaptive"
+
+[input.mouse]
+accel_profile = "adaptive"
+sensitivity = 0.0
+
+[layout]
+gap = 4
+
+[layout.scrolling]
+default_extent_fraction = 0.5
+
+[appearance]
+prefer_no_csd = true
+border_width = 2
+corner_radius = 20
+
+# The niri session drew no title bars either. prefer_no_csd only asks clients to
+# drop their own decorations, so the compositor side has to stay off as well.
+[appearance.title_bar]
+mode = "off"
+
+# Blur what actually sits behind a window instead of the cached wallpaper
+# render, the behavior the removed niri rule asked for with `xray false`. This
+# is the expensive path; the layer rule below keeps it off the surfaces that
+# only cover the wallpaper.
+[appearance.blur]
+enabled = true
+optimized = false
+passes = 2
+radius = 3
+noise = 0.02
+brightness = 0.9
+contrast = 0.9
+saturation = 1.1
+
+# Every toplevel gets blur behind it. GTK applications only show it through the
+# translucent background noctalia-glass.css gives them; anything that paints an
+# opaque background shows nothing, same as on niri.
+[[window_rule]]
+blur = true
+blur_popups = true
+
+# Noctalia's settings panel is a regular toplevel that asks for 1080x920, taller
+# than this panel's logical height. A full width maximized column keeps every
+# edge reachable and preserves the corner radius, matching the niri rule.
+[[window_rule]]
+match.app_id = "^dev[.]noctalia[.]Noctalia$"
+default_floating = false
+default_maximize = true
+
+# fcitx5 candidate window fallback: DBus-IC clients without an X11 parent get a
+# separate toplevel and tiling makes the layout jump.
+[[window_rule]]
+match.app_id = "^fcitx$"
+default_floating = true
+default_focused = false
+
+# Noctalia publishes blur regions for its layer surfaces through
+# ext-background-effects. Panels, dock, notifications and OSDs open over
+# windows, so they blur live content; the anchored bar covers only the
+# wallpaper. The namespace list is the upstream one, anchored so it does not
+# catch noctalia-backdrop or the window switcher.
+[[layer_rule]]
+match.namespace = "^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd|desktop-widget-[^\"]*)$"
+blur = true
+blur_popups = true
+blur_ignore_alpha = 0.4
+blur_optimized = false
+
+[keybinds]
+# Noctalia shell. A bare Super press opens the launcher, like the upstream
+# default; Mod+Space is kept because the niri session used it.
+"Mod" = "spawn noctalia msg panel-toggle launcher"
+"Mod+Space" = "spawn noctalia msg panel-toggle launcher"
+"Mod+S" = "spawn noctalia msg panel-toggle control-center"
+"Mod+Comma" = "spawn noctalia msg settings-toggle"
+"Mod+V" = "spawn noctalia msg panel-toggle clipboard"
+"Mod+L" = "spawn noctalia msg session lock"
+"Alt+Tab" = "spawn noctalia msg window-switcher hold"
+"F12" = "spawn noctalia msg bar-toggle"
+
+# Media and brightness keys, routed through the shell so its OSDs show and the
+# keys keep working on the lock screen.
+"XF86AudioRaiseVolume" = { action = "spawn noctalia msg volume-up", allow_when_locked = true }
+"XF86AudioLowerVolume" = { action = "spawn noctalia msg volume-down", allow_when_locked = true }
+"XF86AudioMute" = { action = "spawn noctalia msg volume-mute", allow_when_locked = true, repeat = false }
+"XF86MonBrightnessUp" = { action = "spawn noctalia msg brightness-up", allow_when_locked = true }
+"XF86MonBrightnessDown" = { action = "spawn noctalia msg brightness-down", allow_when_locked = true }
+
+# Screenshots and region recording. Noctalia captures through the
+# wlr-screencopy path and applies the [shell.screenshot] policy declared in
+# default.nix; the region-recording toggle is the same script the niri layer
+# calls.
+"Mod+Shift+V" = { action = "spawn noctalia msg screenshot-fullscreen", repeat = false }
+"Print" = { action = "spawn noctalia msg screenshot-region", repeat = false }
+"XF86Launch1" = { action = "spawn noctalia msg screenshot-region", repeat = false }
+"Mod+Shift+X" = { action = "spawn noctalia msg screenshot-region --annotate", repeat = false }
+"Alt+Print" = { action = "spawn noctalia msg screenshot-window", repeat = false }
+"Ctrl+Print" = { action = "spawn noctalia msg screenshot-fullscreen", repeat = false }
+"Mod+Alt+G" = "spawn ~/.local/bin/region-record"
+
+# Workspaces, on the vertical axis. Bare digits are 1-based positions.
+"Mod+1" = "workspace-switch 1"
+"Mod+2" = "workspace-switch 2"
+"Mod+3" = "workspace-switch 3"
+"Mod+4" = "workspace-switch 4"
+"Mod+5" = "workspace-switch 5"
+"Mod+6" = "workspace-switch 6"
+"Mod+7" = "workspace-switch 7"
+"Mod+8" = "workspace-switch 8"
+"Mod+9" = "workspace-switch 9"
+"Mod+Shift+1" = "column-move-to-workspace 1"
+"Mod+Shift+2" = "column-move-to-workspace 2"
+"Mod+Shift+3" = "column-move-to-workspace 3"
+"Mod+Shift+4" = "column-move-to-workspace 4"
+"Mod+Shift+5" = "column-move-to-workspace 5"
+"Mod+Shift+6" = "column-move-to-workspace 6"
+"Mod+Shift+7" = "column-move-to-workspace 7"
+"Mod+Shift+8" = "column-move-to-workspace 8"
+"Mod+Shift+9" = "column-move-to-workspace 9"
+"Mod+Up" = "workspace-previous"
+"Mod+Down" = "workspace-next"
+"Mod+Page_Up" = "workspace-previous"
+"Mod+Page_Down" = "workspace-next"
+"Mod+WheelUp" = { action = "workspace-previous", cooldown_ms = 150 }
+"Mod+WheelDown" = { action = "workspace-next", cooldown_ms = 150 }
+"Mod+Shift+I" = "workspace-move-up"
+"Mod+Shift+U" = "workspace-move-down"
+"Mod+Ctrl+Page_Up" = "column-move-to-workspace-previous"
+"Mod+Ctrl+Page_Down" = "column-move-to-workspace-next"
+"Mod+Ctrl+I" = "column-move-to-workspace-previous"
+"Mod+Ctrl+U" = "column-move-to-workspace-next"
+"Mod+Ctrl+WheelUp" = { action = "column-move-to-workspace-previous", cooldown_ms = 150 }
+"Mod+Ctrl+WheelDown" = { action = "column-move-to-workspace-next", cooldown_ms = 150 }
+
+# Window focus and movement. Mod+H/J/K/L is not bound, same as the niri config:
+# this keyboard has real arrow keys and Mod+Up/Down switches workspaces.
+"Mod+Left" = "window-focus-left"
+"Mod+Right" = "window-focus-right"
+"Mod+Alt+Up" = "window-focus-up"
+"Mod+Alt+Down" = "window-focus-down"
+"Mod+Home" = "column-focus-first"
+"Mod+End" = "column-focus-last"
+"Mod+Shift+Left" = "column-move-left"
+"Mod+Shift+Right" = "column-move-right"
+"Mod+Shift+Up" = "window-move-up"
+"Mod+Shift+Down" = "window-move-down"
+"Mod+Shift+WheelUp" = "window-focus-left"
+"Mod+Shift+WheelDown" = "window-focus-right"
+"Mod+WheelLeft" = "window-focus-left"
+"Mod+WheelRight" = "window-focus-right"
+"Mod+Ctrl+Home" = "column-move-to-first"
+"Mod+Ctrl+End" = "column-move-to-last"
+
+# Output focus and moving columns between outputs. Outputs are named by
+# connectors; a single-output machine simply has nowhere to go.
+"Mod+Ctrl+Left" = "output-focus-left"
+"Mod+Ctrl+Right" = "output-focus-right"
+"Mod+Ctrl+Up" = "output-focus-up"
+"Mod+Ctrl+Down" = "output-focus-down"
+"Mod+Shift+Ctrl+Left" = "column-move-to-output-left"
+"Mod+Shift+Ctrl+Right" = "column-move-to-output-right"
+"Mod+Shift+Ctrl+Up" = "column-move-to-output-up"
+"Mod+Shift+Ctrl+Down" = "column-move-to-output-down"
+
+# Window state and layout.
+"Mod+Q" = { action = "window-close", repeat = false }
+"Mod+F" = { action = "window-toggle-maximize", repeat = false }
+"Mod+Shift+F" = { action = "window-toggle-fullscreen", repeat = false }
+"F11" = { action = "window-toggle-fullscreen", repeat = false }
+"Mod+Ctrl+F" = { action = "window-toggle-maximize-to-edges", repeat = false }
+"Mod+T" = { action = "window-toggle-floating", repeat = false }
+"Mod+Shift+T" = { action = "window-focus-switch-floating", repeat = false }
+"Mod+P" = { action = "window-toggle-pinned", repeat = false }
+"Mod+R" = "window-cycle-primary-extent"
+"Mod+Shift+R" = "window-cycle-secondary-extent"
+"Mod+Equal" = "window-modify-primary-extent +0.1"
+"Mod+Minus" = "window-modify-primary-extent -0.1"
+"Mod+Ctrl+Equal" = "window-modify-secondary-extent +0.1"
+"Mod+Ctrl+Minus" = "window-modify-secondary-extent -0.1"
+"Mod+BracketLeft" = "window-consume-or-expel-left"
+"Mod+BracketRight" = "window-consume-or-expel-right"
+"Mod+C" = "column-center"
+"Mod+W" = { action = "column-toggle-tabbed", repeat = false }
+
+# Session and compositor.
+"Mod+D" = { action = "overview-toggle", repeat = false }
+"Mod+Tab" = { action = "overview-toggle", repeat = false }
+"Mod+Shift+Slash" = { action = "cheatsheet-open", repeat = false }
+"Mod+Shift+P" = { action = "dpms-off", repeat = false }
+"Mod+Escape" = { action = "shortcuts-inhibit-toggle", allow_when_inhibited = true }
+"Mod+Shift+E" = { action = "session-quit", repeat = false }

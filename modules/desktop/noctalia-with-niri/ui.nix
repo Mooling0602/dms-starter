@@ -1,6 +1,6 @@
 { config, lib, pkgs, ... }:
 
-# Home-manager module, has been imported in noctalia-with-niri.
+# Home-manager module, imported by both Noctalia desktop layers.
 #
 # Toolkit level pieces that Noctalia's own templates expect to find. The
 # templates render the palette into application files at runtime, so only what
@@ -16,7 +16,8 @@
 # modules/desktop/dms-with-niri/ui.nix creates is not needed here.
 #
 # GTK glass: noctalia-glass-gtk3.css and noctalia-glass-gtk4.css give GTK
-# applications a translucent window background. niri's `background-effect`
+# applications a translucent window background. The compositor's
+# `background-effect`
 # blurs what is behind a window, so a window that paints an opaque background
 # shows nothing, and no outside process can change how an application paints
 # itself. Doing it in the toolkit also keeps text and icons fully opaque,

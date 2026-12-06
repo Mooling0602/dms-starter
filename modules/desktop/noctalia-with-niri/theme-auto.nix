@@ -5,7 +5,7 @@
 }:
 
 # Home-manager module, can be imported in user space.
-# Time based light/dark switching for the noctalia-with-niri layer.
+# Time based light/dark switching for the Noctalia desktop layers.
 #
 # [theme] mode = "auto" is declared in ./default.nix; this module supplies what
 # the auto schedule needs and keeps the wallpaper in step with it.
@@ -56,7 +56,8 @@ let
   #                       dark image from the config seed until the next sunset.
   #
   # noctalia is called by absolute path: a hook inherits the session PATH only
-  # because niri started it, and a store path cannot go stale or be shadowed.
+  # because the compositor started it, and a store path cannot go stale or be
+# shadowed.
   themeWallpaperHook = pkgs.writeShellScript "noctalia-theme-wallpaper" ''
     set -eu
 
