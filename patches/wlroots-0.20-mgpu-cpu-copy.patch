@@ -120,7 +120,7 @@ index bd29872..724c4c6 100644
  		if (!wlr_buffer_get_dmabuf(state->buffer, &dmabuf)) {
  			wlr_drm_conn_log(conn, WLR_DEBUG, "Buffer is not a DMA-BUF");
 diff --git a/backend/drm/renderer.c b/backend/drm/renderer.c
-index af9908e..9564470 100644
+index af9908e..a2fb8f2 100644
 --- a/backend/drm/renderer.c
 +++ b/backend/drm/renderer.c
 @@ -1,5 +1,10 @@
@@ -150,7 +150,7 @@ index af9908e..9564470 100644
  }
  
  void finish_drm_surface(struct wlr_drm_surface *surf) {
-@@ -88,6 +95,100 @@ bool init_drm_surface(struct wlr_drm_surface *surf,
+@@ -88,6 +95,103 @@ bool init_drm_surface(struct wlr_drm_surface *surf,
  	return true;
  }
  
@@ -198,10 +198,13 @@ index af9908e..9564470 100644
 +		return NULL;
 +	}
 +
-+	uint32_t fmt = wlr_texture_preferred_read_format(src);
++	// NVIDIA GLES2 prefers a 24-bit read format. Read BGRA instead: the GPU
++	// supports it through GL_EXT_read_format_bgra, and the 32-bit upload path
++	// on the scanout GPU is well defined.
++	uint32_t fmt = DRM_FORMAT_ARGB8888;
 +	const struct wlr_pixel_format_info *fmt_info = drm_get_pixel_format_info(fmt);
-+	if (fmt == DRM_FORMAT_INVALID || fmt_info == NULL ||
-+			fmt_info->bytes_per_block != 4) {
++	if (fmt_info == NULL ||
++			pixel_format_info_pixels_per_block(fmt_info) != 1) {
 +		wlr_log(WLR_ERROR, "Unsupported CPU copy read format 0x%"PRIX32, fmt);
 +		wlr_texture_destroy(src);
 +		return NULL;
@@ -251,7 +254,7 @@ index af9908e..9564470 100644
  struct wlr_buffer *drm_surface_blit(struct wlr_drm_surface *surf,
  		struct wlr_buffer *buffer,
  		struct wlr_drm_syncobj_timeline *wait_timeline, uint64_t wait_point) {
-@@ -100,6 +201,11 @@ struct wlr_buffer *drm_surface_blit(struct wlr_drm_surface *surf,
+@@ -100,6 +204,11 @@ struct wlr_buffer *drm_surface_blit(struct wlr_drm_surface *surf,
  	}
  
  	struct wlr_texture *tex = wlr_texture_from_buffer(renderer, buffer);
