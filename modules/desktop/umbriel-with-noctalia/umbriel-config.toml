@@ -23,6 +23,10 @@ xwayland = true
 # Without this, Wine at 150% DPI is upscaled a second time and looks blurry.
 xwayland_native_resolution = true
 
+# X11 has no X resources loader. Merge Xft.dpi once the Xwayland display is
+# available, so WPS and other X11 clients keep their 1.5 font scale.
+autostart = [ "until xrdb -merge \"$HOME/.Xresources\" 2>/dev/null; do sleep 1; done" ]
+
 # eDP-1 is wired to Intel. The host can either render on Intel, or set
 # WLR_RENDER_DRM_DEVICE plus WLR_DRM_MGPU_CPU_COPY=1 to render on NVIDIA and
 # copy each frame to the Intel scanout buffer through the local wlroots patch.

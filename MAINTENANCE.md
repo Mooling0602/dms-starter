@@ -529,13 +529,14 @@
 - **上游：** [noctalia-greeter](https://github.com/noctalia-dev/noctalia-greeter) 1.7.1；nixpkgs 模块 `services.displayManager.noctalia-greeter`；greetd 的 `greeter` 用户由 greetd 模块创建。
 - **复查方法：** `journalctl -b -u greetd` 不应出现 `greeter exited without creating a session`；`systemctl is-active getty@tty2` 为 active；登录后 `/var/lib/noctalia-greeter/sync.toml` 应存在；`noctalia msg greeter-sync` 手动同步应成功。
 
-### Umbriel 下 `~/.Xresources` 不再自动合入 Xwayland（Xft.dpi 缺口）
+### Umbriel 用 autostart 合入 `~/.Xresources`
 
-- **位置：** `modules/home/defaults/theme.nix` 的 `Xft.dpi`；niri 层由 `niri-config.kdl` 的 `spawn-at-startup` 循环合入。
-- **影响：** Umbriel 的 Xwayland 是懒启动，且没有等 X 服务器就绪的启动钩子，所以 WPS 等直接读 Xft.dpi 的 X11 应用可能拿到默认 DPI。`xwayland_xsettings` 已通过 XSETTINGS 公布接口缩放与光标主题，但覆盖不到只读 X resources 的应用。
-- **当前处理：** 暂不声明启动钩子，保持配置简单；需要时手工 `xrdb -merge ~/.Xresources`。
-- **移除条件：** 找到 Umbriel 在 Xwayland 启动后的钩子（事件或语义明确为后台执行的 autostart），或确认相关应用已改读 XSETTINGS。
-- **复查方法：** 打开一个 X11 应用后 `xrdb -query | grep Xft.dpi` 应输出 `96 * displayScale`；对照 WPS 界面字号是否变小。
+- **位置：** `modules/home/defaults/theme.nix` 的 `Xft.dpi`；`modules/desktop/umbriel-with-noctalia/umbriel-config.toml` 的 `general.autostart`。
+- **影响：** X11 应用不会自己读取 `~/.Xresources`。WPS 等只读 `Xft.dpi` 的 X11 程序在原生分辨率下如果拿不到 1.5 的 DPI，界面会按 96 DPI 显示而偏小。`xwayland_xsettings` 覆盖不到这些程序。
+- **当前处理：** 当前 Umbriel 在运行 autostart 前已经创建 Xwayland 的 display socket，因此用 `xrdb -merge` 在会话启动时合入；命令带 `until` 重试，避免 X server 尚未接受连接。`xwayland_xsettings` 继续负责读取 XSETTINGS 的程序。
+- **上游：** Umbriel 配置文档的 General 与 Xwayland 两节，<https://github.com/noctalia-dev/umbriel/blob/main/docs/user/configuration.md>。
+- **移除条件：** Umbriel 或 Xwayland 自己在启动时加载 X resources，或相关 X11 程序改用 XSETTINGS。
+- **复查方法：** 登录后 `xrdb -query | grep Xft.dpi` 应输出 `Xft.dpi: 144`；`journalctl --user -u umbriel -b | grep xrdb` 应能看到启动记录；WPS 等 X11 程序的字号应与 1.5 缩放匹配。
 
 ### Xwayland 下的 X11 应用按原生分辨率渲染
 
