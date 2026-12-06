@@ -1,5 +1,5 @@
 diff --git a/backend/drm/backend.c b/backend/drm/backend.c
-index 5a545b1..b00d612 100644
+index 5a545b1..754f6c4 100644
 --- a/backend/drm/backend.c
 +++ b/backend/drm/backend.c
 @@ -1,8 +1,10 @@
@@ -64,7 +64,7 @@ index 5a545b1..b00d612 100644
  static bool init_mgpu_renderer(struct wlr_drm_backend *drm) {
  	if (!init_drm_renderer(drm, &drm->mgpu_renderer)) {
  		wlr_log(WLR_INFO, "Failed to initialize mgpu blit renderer"
-@@ -200,6 +239,12 @@ static bool init_mgpu_renderer(struct wlr_drm_backend *drm) {
+@@ -200,6 +239,29 @@ static bool init_mgpu_renderer(struct wlr_drm_backend *drm) {
  
  	wlr_drm_format_set_copy(&drm->mgpu_formats, texture_formats);
  	sanitize_mgpu_modifiers(&drm->mgpu_formats);
@@ -74,10 +74,27 @@ index 5a545b1..b00d612 100644
 +		return false;
 +	}
 +
++	if (drm->mgpu_renderer.readback_renderer != NULL) {
++		// The compositor renders on the readback GPU, so the output buffers
++		// must use its render formats instead of the scanout GPU formats.
++		const struct wlr_drm_format_set *render_formats =
++			wlr_renderer_get_render_formats(drm->mgpu_renderer.readback_renderer);
++		if (render_formats == NULL) {
++			wlr_log(WLR_ERROR, "Failed to query CPU copy render formats");
++			return false;
++		}
++		wlr_drm_format_set_finish(&drm->mgpu_formats);
++		if (!wlr_drm_format_set_copy(&drm->mgpu_formats, render_formats)) {
++			wlr_log(WLR_ERROR, "Failed to copy CPU copy render formats");
++			return false;
++		}
++		sanitize_mgpu_modifiers(&drm->mgpu_formats);
++	}
++
  	drm->backend.features.timeline = drm->backend.features.timeline &&
  		drm->mgpu_renderer.wlr_rend->features.timeline;
  	return true;
-@@ -276,7 +321,8 @@ struct wlr_backend *wlr_drm_backend_create(struct wlr_session *session,
+@@ -276,7 +338,8 @@ struct wlr_backend *wlr_drm_backend_create(struct wlr_session *session,
  		goto error_event;
  	}
  
