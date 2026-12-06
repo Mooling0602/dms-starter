@@ -537,6 +537,15 @@
 - **移除条件：** 找到 Umbriel 在 Xwayland 启动后的钩子（事件或语义明确为后台执行的 autostart），或确认相关应用已改读 XSETTINGS。
 - **复查方法：** 打开一个 X11 应用后 `xrdb -query | grep Xft.dpi` 应输出 `96 * displayScale`；对照 WPS 界面字号是否变小。
 
+### Xwayland 下的 X11 应用按原生分辨率渲染
+
+- **位置：** `modules/desktop/umbriel-with-noctalia/umbriel-config.toml` 的 `general.xwayland_native_resolution`。
+- **原因：** X11 没有分数缩放。Umbriel 默认让 X11 应用看到 1706x960 的逻辑分辨率，再由合成器放大 1.5 倍。Wine prefix 的 `LogPixels` 是 144，本身已按 150% 绘制，两者叠加成 2.25 倍，文字明显发虚。开启后 X11 看到 2560x1440，Wine 的 144 DPI 与原生物理像素一一对应，窗口清晰。
+- **当前处理：** 设为 `true`，并保留默认的 `xwayland_xsettings = true`，由 XSETTINGS 向 GTK、Chromium、Electron、Steam 等公布 1.5 的界面缩放。不读取 XSETTINGS 的旧 X11 程序界面会显小，这是该取舍的已知代价。
+- **上游：** Umbriel 配置文档的 Xwayland 一节，<https://github.com/noctalia-dev/umbriel/blob/main/docs/user/configuration.md>。
+- **移除条件：** Xwayland 支持按输出分数缩放，或相关 X11 应用全部改用原生 Wayland、不再需要全局原生分辨率。
+- **复查方法：** 重登后 `xdpyinfo` 应显示 `2560x1440`，分辨率约为 144 DPI；`umbriel config get general.xwayland_native_resolution` 输出 `true`；Wine 窗口应清晰且大小正常，`WINEPREFIX=~/.wine wine reg query 'HKCU\\Control Panel\\Desktop' /v LogPixels` 仍为 `0x90`。
+
 ### Wine 的 PipeWire 与 WoW64 兼容层
 
 - **位置：** `modules/system/packages.nix` 的 `pulseaudio`；`modules/optional/wine.nix` 的 `wine64-symlink`、`WINEDLLOVERRIDES` 与 `QT_PLUGIN_PATH`；`modules/home/defaults/wine.nix` 和生成的 Fish 配置中的同一变量。
