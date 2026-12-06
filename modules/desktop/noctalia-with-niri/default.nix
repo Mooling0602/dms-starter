@@ -212,8 +212,9 @@ in
       # monitor, and the community template cache. See MAINTENANCE.md for the
       # community templates and for how this list is maintained.
       bar.default = {
-        # A square, fully transparent bar flush with the screen edges.
-        background_opacity = 0.0;
+        # A square bar flush with the screen edges. The tint stays translucent
+        # so the wallpaper shows through instead of a solid slab.
+        background_opacity = 0.72;
         margin_ends = 0;
         radius = 0;
         contact_shadow = true;
