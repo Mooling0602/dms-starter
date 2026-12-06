@@ -70,7 +70,6 @@ in
             "gtk4"
             "kcolorscheme"
             "qt"
-            "starship"
           ];
 
           community_ids = [
@@ -95,6 +94,9 @@ in
             "lazygit"
             "tmux"
             "yazi"
+            "fcitx5"
+            "fzf"
+            "starship"
           ];
 
           # Umbriel's official template keeps its payload but drops apply.sh: the
@@ -135,6 +137,32 @@ in
       # still shows the current appearance.
       shell.greeter_sync.auto_sync = true;
 
+      # Settings picked in the GUI. Everything except credentials and the
+      # wallpaper path is declared here, plugin ids and pinned applications
+      # included; the plugins themselves and the community template downloads
+      # still have to happen once in the settings window. theme-auto.nix owns
+      # the wallpaper, so only that table stays in settings.toml.
+      calendar = {
+        enabled = true;
+        refresh_minutes = 60;
+        dedupe_events = true;
+        account.personal_google.type = "google";
+      };
+      bluetooth = {
+        connect_when_enabled = true;
+        connection_notifications = true;
+      };
+      # The GUI slider stores the 0..1 fraction with a 0.01 step, so 0.01 is a
+      # 1 percent brightness floor.
+      brightness.minimum_brightness = 0.01;
+      control_center.calendar.show_events_location = true;
+
+      plugin_settings."icefish/phone-connect".language = "zh-Hans";
+      plugins.enabled = [
+        "tylorismusic/gamepad-display"
+        "icefish/phone-connect"
+      ];
+
       widget.tray.hide_passive = false;
       widget.privacy.hide_inactive = true;
 
@@ -157,6 +185,7 @@ in
           "clock"
           "media"
           "privacy"
+          "bar_2"
         ];
 
         end = [
@@ -179,20 +208,160 @@ in
         active_monitor_only = true;
         reserve_space = false;
         show_dots = true;
+        icon_shadow = true;
       };
 
-      hot_corners.enabled = true;
+      hot_corners = {
+        enabled = true;
+        top_left.action = "window_switcher";
+      };
 
-      lockscreen.blurred_desktop = true;
+      lockscreen = {
+        blurred_desktop = true;
+        allow_empty_password = true;
+      };
+
+      # Lockscreen layout including the placement geometry. Bound to the
+      # laptop's eDP-1 at 2560x1440 / scale 1.5 (1706x960 logical); move this
+      # table into a host directory when another host adopts this layer.
+      lockscreen_widgets = {
+        enabled = true;
+        widget_order = [
+          "lockscreen-login-box@eDP-1"
+          "lockscreen-widget-0000000000000001"
+          "lockscreen-widget-0000000000000002"
+          "lockscreen-widget-0000000000000003"
+          "lockscreen-widget-0000000000000004"
+        ];
+
+        widget = {
+          "lockscreen-login-box@eDP-1" = {
+            box_height = 196.0;
+            box_width = 810.0;
+            cx = 853.5;
+            cy = 830.0;
+            output = "eDP-1";
+            placement_height = 960.0;
+            placement_width = 1706.0;
+            rotation = 0.0;
+            type = "login_box";
+
+            settings = {
+              background_color = "surface_container";
+              background_opacity = 0.88;
+              background_radius = 12.0;
+              center_password_text = false;
+              input_opacity = 1.0;
+              input_radius = 6.0;
+              layout = "regular";
+              show_caps_lock = true;
+              show_keyboard_layout = true;
+              show_login_button = true;
+              show_media = true;
+              show_media_controls = true;
+              show_password_reveal = true;
+              show_session_buttons = true;
+              show_unlock_hint = true;
+              show_weather = true;
+            };
+          };
+
+          lockscreen-widget-0000000000000001 = {
+            box_height = 384.0;
+            box_width = 512.0;
+            cx = 1429.5;
+            cy = 224.0;
+            output = "eDP-1";
+            placement_height = 960.0;
+            placement_width = 1706.0;
+            rotation = 0.0;
+            type = "calendar";
+          };
+
+          lockscreen-widget-0000000000000002 = {
+            box_height = 192.0;
+            box_width = 320.0;
+            cx = 181.5;
+            cy = 576.0;
+            output = "eDP-1";
+            placement_height = 960.0;
+            placement_width = 1706.0;
+            rotation = 0.0;
+            type = "media_player";
+
+            settings = {
+              album_art_background = true;
+              audio_visualizer = true;
+              hide_when_no_media = true;
+              layout = "horizontal";
+            };
+          };
+
+          lockscreen-widget-0000000000000003 = {
+            box_height = 256.0;
+            box_width = 320.0;
+            cx = 181.5;
+            cy = 160.0;
+            output = "eDP-1";
+            placement_height = 960.0;
+            placement_width = 1706.0;
+            rotation = 0.0;
+            type = "weather";
+
+            settings = {
+              color = "primary";
+              font_family = "";
+              forecast_days = 3;
+              shadow = false;
+              show_forecast = true;
+            };
+          };
+
+          lockscreen-widget-0000000000000004 = {
+            box_height = 192.0;
+            box_width = 448.0;
+            cx = 837.5;
+            cy = 576.0;
+            output = "eDP-1";
+            placement_height = 960.0;
+            placement_width = 1706.0;
+            rotation = 0.0;
+            type = "clock";
+
+            settings = {
+              background = false;
+              color = "primary";
+              font_family = "Maple Mono NF CN";
+              format = "{:%H:%M:%S}";
+            };
+          };
+        };
+      };
 
       shell = {
         font_family = "Sarasa UI SC";
         time_format = "{:%H:%M:%S}";
         panel.transparency_mode = "glass";
         telemetry_enabled = true;
+
+        settings_window_translucent = true;
+        screen_corners.enabled = true;
+        launcher = {
+          show_app_actions = true;
+          pinned = [
+            "dev.zed.Zed"
+            "google-chrome"
+            "deepseek-ai-dsh-desktop"
+          ];
+        };
+        launch_apps_as_systemd_services = true;
+
+        # Umbriel only: close the overview when a window is launched.
+        umbriel_overview_close_on_launch_enabled = true;
       };
 
       widget = {
+        bar_2.type = "icefish/phone-connect:bar";
         battery.hide_when_plugged = true;
         clock.format = "{:%H:%M:%S}";
         media.hide_when_no_media = true;

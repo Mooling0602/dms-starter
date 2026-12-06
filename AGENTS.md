@@ -61,7 +61,7 @@
 
 ## noctalia-with-niri 桌面层
 
-`modules/desktop/noctalia-with-niri/` 是与 `dms-with-niri` 并列的桌面层，目前已在 `hosts/vmware` 与 `hosts/mooling-laptop` 上启用（其它主机切换只需改 `hosts/<host>/default.nix` 顶部的 `let desktop`，并在 `hosts/<host>/desktop/noctalia-with-niri/` 准备同名目录）。
+`modules/desktop/noctalia-with-niri/` 是与 `dms-with-niri` 并列的桌面层，目前由 `hosts/vmware` 使用；`hosts/mooling-laptop` 已切到 `umbriel-with-noctalia`，切回只需把主机文件顶部的 `desktop` 改回来。其它主机切换同理，并在 `hosts/<host>/desktop/noctalia-with-niri/` 准备同名目录。
 
 ### 组成与来源
 
@@ -77,7 +77,7 @@ Noctalia 按目录读配置：`~/.config/noctalia/*.toml` 先读，界面写入�
 - 配色：`source = "wallpaper"` 加 `wallpaper_scheme = "m3-content"`，沿用 DMS 时期由壁纸生成调色板的方式；想固定调色板就改成 `source = "builtin"` 与调色板名。
 - 深浅色：`theme.mode = "auto"`，`shell_mode` 默认 `follow`，所以状态栏、各应用配色模板与壁纸一起翻转。
 - 应用配色模板：`alacritty`、`ghostty`、`gtk3`、`gtk4`、`qt`、`kcolorscheme`，加上本层自定义的 `kitty-colors`、`niri-colors`、`nvim-palette`。上游内置的 `niri`、`kitty` 模板与社区 `neovim` 模板都因副作用不启用，各自的替代方案、代价与移除条件见 `MAINTENANCE.md`。`kcolorscheme` 的输出 `~/.local/share/color-schemes/noctalia.colors` 同时是 fcitx5 候选窗同步脚本的数据源。
-- 设置界面里挑过的外观与控件偏好已按项固化进 `config.toml`（状态栏、Dock、热区、锁屏模糊、Shell 字体与秒级时间、时钟/电池/媒体/网络四个控件、`btop` 与 `starship` 模板）。筛法、刻意排除的运行时状态与生效边界见 `MAINTENANCE.md`。
+- 设置界面里挑过的外观与控件偏好已按项固化进 `config.toml`（状态栏、Dock 与图标阴影、热区动作、锁屏模糊与空密码及组件布局、日历与事件地点、蓝牙、插件与插件挂件、启动器固定应用、Shell 字体/秒级时间/半透明设置窗/屏幕圆角/应用操作/systemd 启动、Umbriel 概览关闭、时钟/电池/媒体/网络四个控件、`btop` 内置模板与 `fcitx5`/`fzf`/`starship` 社区模板）。除凭据与壁纸外尽量声明式；筛法、刻意排除的运行时状态与生效边界见 `MAINTENANCE.md`。
 - 仍由运行时可写、不由 Home Manager 占用的文件：模板渲染出的 `~/.config/gtk-{3,4}.0/noctalia.css`、`~/.config/qt{5,6}ct/colors/noctalia.conf`、终端的 `noctalia*` 主题文件，以及 DMS 拥有的 `~/.config/niri/`。`gtk.enable` 与 `qt.enable` 因此都不启用：后者会把 `~/.config/qt6ct/qt6ct.conf` 换成只读符号链接，界面里就选不了 Noctalia 配色。同目录下给 GTK 应用做毛玻璃的 `noctalia-glass.css` 与承载它的 `gtk.css` 也属于这一类，细节见 `MAINTENANCE.md`。
 
 ### 深浅色自动切换
@@ -130,7 +130,7 @@ Noctalia 按目录读配置：`~/.config/noctalia/*.toml` 先读，界面写入�
 
 ## umbriel-with-noctalia 桌面层（试验）
 
-`modules/desktop/umbriel-with-noctalia/` 与 `noctalia-with-niri` 并列：同一套 Noctalia 外观，合成器换成 Noctalia 团队的 Umbriel。**默认不启用**，`hosts/mooling-laptop/default.nix` 顶部的 `desktop` let 仍指向 `noctalia-with-niri`；试用时把它改成 `umbriel-with-noctalia`，并确认 `hosts/mooling-laptop/desktop/umbriel-with-noctalia/` 存在，重建后登录界面会多出 Umbriel 会话。改回只需还原这一行。
+`modules/desktop/umbriel-with-noctalia/` 与 `noctalia-with-niri` 并列：同一套 Noctalia 外观，合成器换成 Noctalia 团队的 Umbriel。**`hosts/mooling-laptop` 已启用**；切回 niri 只需把 `hosts/mooling-laptop/default.nix` 顶部的 `desktop` 改回 `noctalia-with-niri`。
 
 - **配置是真实 TOML**：`umbriel.nix` 通过 `xdg.configFile` 把 `umbriel-config.toml` 安装成只读的 `~/.config/umbriel/config.toml`（本层不导入上游 Home Manager 模块）。主机输出放在 `hosts/<host>/desktop/umbriel-with-noctalia/umbriel-host.toml`，通过同目录 `umbriel-host.nix` 覆盖 layer 的 `host.toml`（`lib.mkForce`），由配置末尾的 `[include.optional]` 引入。Noctalia 的调色板由 `user.umbriel-colors` 模板渲染到 `noctalia.toml`，不启用官方 `umbriel` 内置模板，原因见 `MAINTENANCE.md`。
 - **构建期校验**：`system.nix` 用本层安装的同一份 Umbriel 二进制对 `umbriel-config.toml` 跑 `umbriel config validate`，校验后的文件经 `home-manager.extraSpecialArgs` 交给 `umbriel.nix` 安装。主机 TOML 不在构建期校验，改动后应在会话里跑一次 `umbriel config validate`。

@@ -111,7 +111,6 @@ in
             "gtk4"
             "kcolorscheme"
             "qt"
-            "starship"
           ];
 
           # Community templates are not shipped with the package: the settings
@@ -142,6 +141,9 @@ in
             "lazygit"
             "tmux"
             "yazi"
+            "fcitx5"
+            "fzf"
+            "starship"
           ];
 
           # niri-palette.kdl is the payload of the built-in niri template minus
@@ -205,12 +207,38 @@ in
       # defaults. Note the underscore, same trap as the backdrop keys above.
       widget.privacy.hide_inactive = true;
 
+      # Settings picked in the GUI. Everything except credentials and the
+      # wallpaper path is declared here, plugin ids and pinned applications
+      # included; the plugins themselves and the community template downloads
+      # still have to happen once in the settings window. theme-auto.nix owns
+      # the wallpaper, so only that table stays in settings.toml.
+      calendar = {
+        enabled = true;
+        refresh_minutes = 60;
+        dedupe_events = true;
+        account.personal_google.type = "google";
+      };
+      bluetooth = {
+        connect_when_enabled = true;
+        connection_notifications = true;
+      };
+      # The GUI slider stores the 0..1 fraction with a 0.01 step, so 0.01 is a
+      # 1 percent brightness floor.
+      brightness.minimum_brightness = 0.01;
+      control_center.calendar.show_events_location = true;
+
+      plugin_settings."icefish/phone-connect".language = "zh-Hans";
+      plugins.enabled = [
+        "tylorismusic/gamepad-display"
+        "icefish/phone-connect"
+      ];
+
       # Everything below was picked in the settings GUI and is seeded here so a
       # fresh host starts from the same look. It is deliberately not a mirror of
-      # the GUI: runtime state stays out, namely which wallpaper is up
-      # (theme-auto.nix owns that), the lockscreen widget geometry of one
-      # monitor, and the community template cache. See MAINTENANCE.md for the
-      # community templates and for how this list is maintained.
+      # the GUI: the wallpaper stays out because theme-auto.nix owns it. The
+      # lockscreen widget geometry is declared on the Umbriel layer instead,
+      # where it belongs to the one monitor of this laptop. See MAINTENANCE.md
+      # for the community templates and for how this list is maintained.
       bar.default = {
         # A square bar flush with the screen edges. The tint stays translucent
         # so the wallpaper shows through instead of a solid slab.
@@ -231,6 +259,7 @@ in
           "clock"
           "media"
           "privacy"
+          "bar_2"
         ];
 
         end = [
@@ -253,13 +282,18 @@ in
         active_monitor_only = true;
         reserve_space = false;
         show_dots = true;
+        icon_shadow = true;
       };
 
       hot_corners = {
         enabled = true;
+        top_left.action = "window_switcher";
       };
 
-      lockscreen.blurred_desktop = true;
+      lockscreen = {
+        blurred_desktop = true;
+        allow_empty_password = true;
+      };
 
       shell = {
         # Sarasa UI SC, installed by modules/system/fonts.nix. The GUI writes
@@ -273,9 +307,22 @@ in
 
         # Upstream default is false; the settings GUI switched it on.
         telemetry_enabled = true;
+
+        settings_window_translucent = true;
+        screen_corners.enabled = true;
+        launcher = {
+          show_app_actions = true;
+          pinned = [
+            "dev.zed.Zed"
+            "google-chrome"
+            "deepseek-ai-dsh-desktop"
+          ];
+        };
+        launch_apps_as_systemd_services = true;
       };
 
       widget = {
+        bar_2.type = "icefish/phone-connect:bar";
         battery.hide_when_plugged = true;
         clock.format = "{:%H:%M:%S}";
         media.hide_when_no_media = true;
