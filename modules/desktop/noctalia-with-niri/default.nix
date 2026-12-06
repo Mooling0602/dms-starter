@@ -217,6 +217,13 @@ in
         background_opacity = 0.72;
         margin_ends = 0;
         radius = 0;
+        # Carve the corners on the inner (bottom) edge concave so the bar ends
+        # nest into the rounded top corners of a window below. The radii follow
+        # the compositor window corner radius (20) and cap at half the bar
+        # thickness (34 / 2 = 17).
+        concave_edge_corners = true;
+        radius_bottom_left = 20;
+        radius_bottom_right = 20;
         contact_shadow = true;
 
         # The media widget moved out of the end section into the middle.
