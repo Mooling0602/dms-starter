@@ -50,7 +50,7 @@
 
 9. **桌面专属的 Home Manager 配置由桌面层用 `home-manager.sharedModules` 挂载**：桌面无关的 HM 模块才放在全局接线模块 `modules/core.nix` 的 `home-manager.users.<name>.imports` 里（原位于 `flake.nix`，分拆后接线由 `modules/core.nix` 承接）。**禁止**把 DMS 生态的模块（`dms.homeModules.dank-material-shell`、`danksearch`、`dankcalendar`）或桌面专属的 `home.activation` 步骤写进 `modules/core.nix`，否则切换桌面后仍然生效（曾导致 KDE 下残留 `dms.service`、`dsearch.service`、`fcitx5-dms-theme-sync` 及 `restoreDesktopConfig` 激活步骤）。系统层模块经 `specialArgs` 拿到 `inputs`，可直接引用自己桌面所需的 input，无需在 `modules/core.nix` 为该桌面加 overlay 或 `extraSpecialArgs`。
 
-10. **Noctalia 桌面层与 DMS 并列，外观声明式、niri 配置按会话隔离**：`modules/desktop/noctalia-with-niri/` 的 shell 取锁定 nixpkgs 的 `noctalia` 5.6.0，登录器用 `services.displayManager.dux-greeter`，两者都不新增 flake input。外观（头像、壁纸、配色、应用配色模板）由 `programs.noctalia.settings` 声明进 `~/.config/noctalia/config.toml`：Noctalia 先读该目录的 `*.toml`、最后读界面写入的 `~/.local/state/noctalia/settings.toml`，因此声明默认值不会挡住在图形界面里修改，与决策 1 的「DMS 拥有运行配置」并不冲突。niri 侧不共用 DMS 的 `~/.config/niri/config.kdl`，改读 `~/.config/niri-noctalia/config.kdl`。`gtk.enable` 与 `qt.enable` 仍不启用，因为模板渲染出的应用配色文件必须保持可写。深浅色按日出日落自动切换，壁纸另由钩子跟随模式。具体原因与复查方法见 `MAINTENANCE.md`。
+10. **Noctalia 桌面层与 DMS 并列，外观声明式、niri 配置按会话隔离**：`modules/desktop/noctalia-with-niri/` 的 shell 取锁定 nixpkgs 的 `noctalia` 5.6.0，登录器用 `services.displayManager.dux-greeter`，两者都不新增 flake input。外观（头像、壁纸、配色、应用配色模板）由 `programs.noctalia.settings` 声明进 `~/.config/noctalia/config.toml`：Noctalia 先读该目录的 `*.toml`、最后读界面写入的 `~/.local/state/noctalia/settings.toml`，因此声明默认值不会挡住在图形界面里修改，与决策 1 的「DMS 拥有运行配置」并不冲突。niri 侧不共用 DMS 的 `~/.config/niri/config.kdl`，改读 `~/.config/niri-noctalia/config.kdl`。`gtk.enable` 不启用；共享桌面模块启用 `qt.enable` 并通过 `qt.qt6ctSettings` 声明 qt6ct，模板渲染出的应用配色文件保持可写。深浅色按日出日落自动切换，壁纸另由钩子跟随模式。具体原因与复查方法见 `MAINTENANCE.md`。
 
 ## Niri 配置文件管理
 
@@ -78,7 +78,7 @@ Noctalia 按目录读配置：`~/.config/noctalia/*.toml` 先读，界面写入�
 - 深浅色：`theme.mode = "auto"`，`shell_mode` 默认 `follow`，所以状态栏、各应用配色模板与壁纸一起翻转。
 - 应用配色模板：`alacritty`、`ghostty`、`gtk3`、`gtk4`、`qt`、`kcolorscheme`，加上本层自定义的 `kitty-colors`、`niri-colors`、`nvim-palette`。上游内置的 `niri`、`kitty` 模板与社区 `neovim` 模板都因副作用不启用，各自的替代方案、代价与移除条件见 `MAINTENANCE.md`。`kcolorscheme` 的输出 `~/.local/share/color-schemes/noctalia.colors` 同时是 fcitx5 候选窗同步脚本的数据源。
 - 设置界面里挑过的外观与控件偏好已按项固化进 `config.toml`（状态栏、Dock 与图标阴影、热区动作、锁屏模糊与空密码及组件布局、日历与事件地点、蓝牙、插件与插件挂件、启动器固定应用、Shell 字体/秒级时间/半透明设置窗/屏幕圆角/应用操作/systemd 启动、Umbriel 概览关闭、时钟/电池/媒体/网络四个控件、`btop` 内置模板与 `fcitx5`/`fzf`/`starship` 社区模板）。除凭据与壁纸外尽量声明式；筛法、刻意排除的运行时状态与生效边界见 `MAINTENANCE.md`。
-- 仍由运行时可写、不由 Home Manager 占用的文件：模板渲染出的 `~/.config/gtk-{3,4}.0/noctalia.css`、`~/.config/qt{5,6}ct/colors/noctalia.conf`、终端的 `noctalia*` 主题文件，以及 DMS 拥有的 `~/.config/niri/`。`gtk.enable` 与 `qt.enable` 因此都不启用：后者会把 `~/.config/qt6ct/qt6ct.conf` 换成只读符号链接，界面里就选不了 Noctalia 配色。同目录下给 GTK 应用做毛玻璃的 `noctalia-glass.css` 与承载它的 `gtk.css` 也属于这一类，细节见 `MAINTENANCE.md`。
+- 仍由运行时可写、不由 Home Manager 占用的文件：模板渲染出的 `~/.config/gtk-{3,4}.0/noctalia.css`、`~/.config/qt{5,6}ct/colors/noctalia.conf`、`~/.local/share/color-schemes/noctalia.colors`、终端的 `noctalia*` 主题文件，以及 DMS 拥有的 `~/.config/niri/`。`gtk.enable` 不启用；共享 `ui.nix` 通过 `qt.qt6ctSettings` 声明只读的 `~/.config/qt6ct/qt6ct.conf` 并选择动态生成的 KDE 配色，qt6ct 的设置须修改 Nix 配置而不是图形界面。同目录下给 GTK 应用做毛玻璃的 `noctalia-glass.css` 与承载它的 `gtk.css` 也属于这一类，细节见 `MAINTENANCE.md`。
 
 ### 深浅色自动切换
 
@@ -111,7 +111,7 @@ Noctalia 按目录读配置：`~/.config/noctalia/*.toml` 先读，界面写入�
 | `packages.nix` 的 `xwayland-satellite` | 保留。niri 自身会 spawn 它（二进制内含该集成），与 shell 无关。 |
 | `xdg-portals.nix` 的门户路由、Settings 提供方剔除、`niri-input-portal` 单元 | 保留。全部属于 niri/KDE/GNOME 层，随桌面层加载。 |
 | `terminal.nix` 引用 matugen 生成的配色 | 改写：alacritty 用 `themes/noctalia.toml`、kitty 用 `include themes/noctalia.conf`、ghostty 用 `theme = noctalia`。 |
-| `ui.nix` 的 Qt 会话变量 | 保留，取值与 DMS 层一致；但不再启用 `qt.enable`。 |
+| `ui.nix` 的 Qt 会话变量 | 保留，取值与 DMS 层一致；启用 `qt.enable`，以 `qt.qt6ctSettings` 声明 qt6ct 配置。 |
 | `ui.nix` 的可写 `adw-gtk3` 副本 | 只保留 `adw-gtk3` 包本身。Noctalia 仅导入 `noctalia.css` 并切换 gtk-theme，不像 DMS 那样原地改样式表；GTK 应用自己的透明背景改由激活步骤投放 `noctalia-glass.css`（见 `MAINTENANCE.md`）。 |
 | `fcitx-theme-sync.nix` | 移植：数据源改用 `noctalia.colors`，生成的 fcitx 主题目录沿用 `classicui.conf` 里固定的 `dms-plasma` 名字，详见 `MAINTENANCE.md`。 |
 | `keyboard-backlight-sync.nix` | 移植：同样改读 `noctalia.colors`，单元换名为 `noctalia-keyboard-backlight-sync`；仍是**系统级**单元，因为 sysfs 属性归 root，详见 `MAINTENANCE.md`。 |
