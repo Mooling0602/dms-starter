@@ -39,7 +39,7 @@ config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 timestamp="$(date +%Y%m%d-%H%M%S)"
 
 snapshot_file="$script_dir/custom.kdl"
-config_dir="$config_home/niri-noctalia"
+config_dir="$config_home/niri"
 target_file="$config_dir/custom.kdl"
 main_config="$config_dir/config.kdl"
 

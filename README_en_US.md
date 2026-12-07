@@ -7,7 +7,7 @@ A modular NixOS Flake configuration template that supports multiple users, multi
 ## Supported desktop modules
 
 - [DankMaterialShell](https://danklinux.com/) is complete and actively maintained
-- [Noctalia](https://noctalia.dev/) v5 + niri is complete and enabled on hosts/vmware and hosts/mooling-laptop
+- [Noctalia](https://noctalia.dev/) v5 supports Umbriel and niri, and is enabled on hosts/vmware and hosts/mooling-laptop
 - [KDE Plasma](https://wiki.nixos.cn/wiki/KDE) is a work in progress and not yet recommended
 
 ## Device identity: username and hostname
@@ -79,9 +79,11 @@ System-layer modules receive `inputs` through `specialArgs`, so they can referen
 
 > `imports` evaluates before `config`, so it must **not** be written as `imports = [ ./desktop/${config.my.desktop}/... ]` (that would recurse infinitely); a local variable bound with `let` is required.
 
-### noctalia-with-niri (Noctalia v5 + niri)
+### noctalia (Noctalia v5 with selectable compositor and greeter)
 
-A secondary desktop layer, enabled on hosts/vmware and hosts/mooling-laptop: the shell comes from the pinned nixpkgs (Noctalia v5) and the login screen is `services.displayManager.dux-greeter`, which runs inside niri (`noctalia-greeter` ships its own wlroots compositor, which cannot run on the vmwgfx of hosts/vmware, see `MAINTENANCE.md`). No new flake input is needed, and the runtime configuration is owned by the applications just like the DMS layer. Switching a host only requires changing the `let desktop` binding at the top of `hosts/<host>/default.nix` to `"noctalia-with-niri"` and preparing a matching directory under `hosts/<host>/desktop/noctalia-with-niri/`. The porting decisions taken from the DMS layer and the known gaps are documented in `AGENTS.md` under "noctalia-with-niri 桌面层".
+`modules/desktop/noctalia/` shares shell configuration and offers `my.noctalia.compositor` (`umbriel`, the default, or `niri`) and `my.noctalia.loginManager` (`noctalia-greeter`, the default, or `dux-greeter`). The laptop uses the defaults; VMware selects niri and dux-greeter because its vmwgfx is incompatible with the wlroots compositor in Noctalia Greeter (see `MAINTENANCE.md`). Dux Greeter runs in a separate niri instance, so it enables niri even for an Umbriel session.
+
+Set a host's `let desktop` to `"noctalia"` and configure layer-specific choices in `hosts/<host>/desktop/noctalia/default.nix`. The two `my.solarLocation` coordinates may both be omitted: the default theme is then dark; specify both to enable sunrise/sunset switching. Noctalia's runtime settings can still override these defaults.
 
 ## Deploying a new machine
 

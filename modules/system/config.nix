@@ -37,8 +37,8 @@
       description = "Compositor output scale of this host's main display, set in hosts/<host>/default.nix.";
     };
 
-    # Where this machine is, for anything that has to tell day from night.
-    # Declared once and shared by both sides of the schedule: the desktop layer
+    # Optional coordinates for anything that has to tell day from night.
+    # Shared by both sides of the schedule when present: the desktop layer
     # hands it to Noctalia's [location] table, and the login screen uses it to
     # pick its light or dark appearance before any user session exists. They must
     # agree, or the greeter and the desktop would flip at different times.
@@ -48,12 +48,14 @@
     # and would leave the first boot of the day in a default mode.
     my.solarLocation = {
       latitude = lib.mkOption {
-        type = lib.types.float;
-        description = "Latitude in decimal degrees, used for the sunrise/sunset schedule.";
+        type = lib.types.nullOr lib.types.float;
+        default = null;
+        description = "Optional latitude in decimal degrees, used with longitude for sunrise and sunset.";
       };
       longitude = lib.mkOption {
-        type = lib.types.float;
-        description = "Longitude in decimal degrees, used for the sunrise/sunset schedule.";
+        type = lib.types.nullOr lib.types.float;
+        default = null;
+        description = "Optional longitude in decimal degrees, used with latitude for sunrise and sunset.";
       };
     };
 
@@ -66,6 +68,10 @@
   };
 
   config.assertions = [
+    {
+      assertion = (config.my.solarLocation.latitude == null) == (config.my.solarLocation.longitude == null);
+      message = "my.solarLocation.latitude and longitude must both be set or both omitted.";
+    }
     {
       assertion = config.my.desktopImplementationLoaded;
       message = ''

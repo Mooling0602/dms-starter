@@ -11,7 +11,7 @@ set -euo pipefail
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 
-source_file="$config_home/niri-noctalia/custom.kdl"
+source_file="$config_home/niri/custom.kdl"
 target_file="$script_dir/custom.kdl"
 
 if [[ ! -f "$source_file" ]]; then

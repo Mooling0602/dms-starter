@@ -7,7 +7,7 @@
 ## 支持的桌面模块
 
 - [DankMaterialShell](https://danklinux.com/) 已完成，持续维护
-- [Noctalia](https://noctalia.dev/) v5 + niri 已完成，目前在 `hosts/vmware` 与 `hosts/mooling-laptop` 上启用
+- [Noctalia](https://noctalia.dev/) v5：支持 Umbriel 和 niri，目前在 `hosts/vmware` 与 `hosts/mooling-laptop` 上启用
 - [KDE Plasma](https://wiki.nixos.cn/wiki/KDE) 工作中，尚不推荐使用
 
 ## 设备身份：用户名与主机名
@@ -65,7 +65,7 @@ hosts/<hostname>/default.nix          # let desktop = "dms-with-niri"; 决定导
 ```
 
 - **切换桌面**：只改 `hosts/<hostname>/default.nix` 顶部的 `let desktop = "..."`，它同时决定 `my.desktop` 的值与 `imports` 的路径。
-- **一致性校验（由实现模块直接断言）**：`modules/desktop/<name>/system.nix` 断言 `my.desktop` 等于 `baseNameOf ./.`，即「声明要用的桌面」必须等于「本实现实际所在的目录名」。桌面名无需手工维护，重命名实现目录后断言自动跟随；声明与实际不符（例如声明 `kde-plasma` 却导入了 `dms-with-niri` 的实现）会在求值阶段报错。
+- **一致性校验（由实现模块直接断言）**：实现模块（Noctalia 为 `modules/desktop/noctalia/default.nix`，其他现有桌面为 `system.nix`）断言 `my.desktop` 等于其目录名 `baseNameOf ./.`。声明与实际不符会在求值阶段报错。
 - **兜底校验**：`modules/system/config.nix` 断言至少有一个实现被加载。若 `hosts/<hostname>/desktop/<name>/default.nix` 忘了导入 `modules/desktop/<name>/system.nix`（或路径写错被 `optionalImports` 静默跳过），此时实现模块不存在、它自己的断言也不会执行，只能由这条兜底。
 
 ### 桌面专属的 Home Manager 配置
@@ -78,9 +78,11 @@ hosts/<hostname>/default.nix          # let desktop = "dms-with-niri"; 决定导
 
 > `imports` 的求值早于 `config`，因此**不能**写成 `imports = [ ./desktop/${config.my.desktop}/... ]`（会无限递归）；必须使用 `let` 绑定的局部变量。
 
-### noctalia-with-niri（Noctalia v5 + niri）
+### noctalia（Noctalia v5 + 可选合成器和登录器）
 
-备用桌面层，已在 `hosts/vmware` 与 `hosts/mooling-laptop` 上启用：shell 取自锁定的 nixpkgs（Noctalia v5），登录器为 `services.displayManager.dux-greeter`（界面跑在 niri 里；`noctalia-greeter` 自带的 wlroots 合成器在 `hosts/vmware` 的 vmwgfx 上不可用，原因见 `MAINTENANCE.md`），不新增 flake input，运行配置同样交给应用自己管理。切换主机只需把 `hosts/<host>/default.nix` 顶部的 `let desktop` 改成 `"noctalia-with-niri"`，并在 `hosts/<host>/desktop/noctalia-with-niri/` 准备同名目录。与 DMS 层的移植取舍及已知缺口见 `AGENTS.md` 的「noctalia-with-niri 桌面层」。
+桌面层 `modules/desktop/noctalia/` 共享 Noctalia 配置，内部提供 `my.noctalia.compositor`（`umbriel` 或 `niri`，默认 `umbriel`）和 `my.noctalia.loginManager`（`noctalia-greeter` 或 `dux-greeter`，默认前者）。笔记本使用默认组合；VMware 使用 niri 和 dux-greeter，因为其 vmwgfx 不兼容 Noctalia Greeter 自带的 wlroots 合成器，见 `MAINTENANCE.md`。dux-greeter 运行在独立的 niri 中，即使会话选 Umbriel 也需要启用 niri。
+
+主机的 `let desktop` 选择 `"noctalia"`，层内选项在 `hosts/<host>/desktop/noctalia/default.nix` 设置。可同时省略 `my.solarLocation` 坐标：此时默认深色；需要日出日落自动切换时同时声明纬度和经度。运行时的 Noctalia 设置仍可覆盖声明的默认值。
 
 ## 新机器部署
 
@@ -152,7 +154,7 @@ du -sh /nix/store                                             # nix store 大小
 ## 配置边界
 
 - DMS/Niri 运行配置不由 Home Manager 挂载；`~/.config/niri/` 和 DMS 自身配置文件由应用自己写入。
-- Noctalia 会话的 niri 配置是声明式的，另留一个可写的 `~/.config/niri-noctalia/custom.kdl` 用来手写覆盖；窗口规则可以用 NiriMod 图形化编辑，它默认就写这个文件（Noctalia 自身没有该编辑器）。
+- Noctalia 会话的 niri 配置声明在默认位置 `~/.config/niri/`，另留可写的 `custom.kdl` 用来手写覆盖；窗口规则可以用 NiriMod 图形化编辑，它默认就写这个文件。与 DMS 切换前应备份并处理默认路径的冲突文件。
 - DMS/Niri 可变配置快照保存在 `user_profiles/mooling/desktop-config/`，仅用于备份和审查。
 - NvChad Lua 配置来自独立仓库 `github:Mooling0602/NvCfg`，本仓库只保留 `nix4nvchad` 包装和运行时依赖。
 - 终端分两层：`modules/home/defaults/terminal.nix` 定义终端程序、字体与桌面无关的偏好；跟随桌面会话的配色放在各桌面模块内（如 `modules/desktop/dms-with-niri/terminal.nix` 引用 DMS matugen 生成的配色文件），由 Home Manager 自动合并。
@@ -191,7 +193,7 @@ sudo howdy remove mooling
 # 跳过二次确认，强制恢复
 ./scripts/backup.sh apply --force mooling
 
-# 单独备份/恢复 Noctalia 会话的手写 niri 覆盖（~/.config/niri-noctalia/custom.kdl）
+# 单独备份/恢复 Noctalia 会话的手写 niri 覆盖（~/.config/niri/custom.kdl）
 ./scripts/backup.sh niri-custom-snapshot mooling
 ./scripts/backup.sh niri-custom-apply mooling
 ```

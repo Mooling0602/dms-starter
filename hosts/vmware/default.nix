@@ -4,7 +4,7 @@ let
   # Desktop module in use, matching ./desktop/<desktop>/.
   # Must be a let binding: imports evaluate before config, so referring to
   # config.my.desktop here would recurse infinitely.
-  desktop = "noctalia-with-niri";
+  desktop = "noctalia";
   # desktop = "dms-with-niri";
   # desktop = "kde-plasma";
 in
@@ -17,7 +17,7 @@ in
   my.hostname = hostname;
   my.desktop = desktop;
   # Matches the scale of the niri output block in
-  # ./desktop/noctalia-with-niri/niri-host.kdl.
+  # ./desktop/noctalia/niri-host.kdl.
   my.displayScale = 1.5;
 
   imports = [

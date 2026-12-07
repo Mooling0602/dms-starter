@@ -1,4 +1,4 @@
-// Machine local overrides for the noctalia-with-niri niri session.
+// Machine local overrides for the Noctalia niri session.
 //
 // config.kdl includes this file last, so anything written here wins over the
 // shared defaults, the palette rendered by Noctalia and host.kdl. Home Manager
@@ -26,7 +26,7 @@
 //   * output and workspace blocks are appended, and niri uses the FIRST block
 //     matching an output, so a second block for the same output here is
 //     ignored, not merged. Edit
-//     hosts/<host>/desktop/noctalia-with-niri/niri-host.kdl instead.
+//     hosts/<host>/desktop/noctalia/niri-host.kdl instead.
 //   * input { keyboard { xkb { ... } } }, touchpad, mouse, trackpoint and
 //     trackball are replaced whole. Writing a partial touchpad block drops the
 //     settings you left out.
@@ -36,7 +36,7 @@
 // failure niri falls back to its stock default config and drops everything
 // this repo declares. Validate after editing:
 //
-//   niri validate -c ~/.config/niri-noctalia/config.kdl
+//   niri validate -c ~/.config/niri/config.kdl
 
 // Remove the leading "//" from an example below to use it.
 

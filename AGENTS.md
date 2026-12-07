@@ -46,63 +46,61 @@
 
 7. **用户名和主机名参数化（身份下沉到主机目录）**：`flake.nix` 只枚举 `hosts/` 下的主机目录（目录名即主机名）并通过 `specialArgs` 注入 `hostname`，`nixosConfigurations` 由 `lib.genAttrs` 生成；设备身份写在各自 `hosts/<host>/default.nix` 顶部的 `my.username` / `my.hostname`，多设备共用仓库时不会互相冲突。`modules/system/users.nix`、`hosts/*/nix-builder.nix`、`modules/home/default.nix` 均通过 `${hostname}`（specialArgs）或 `${config.my.username}`（系统模块）引用，`flake.nix` 内不得出现具体用户名或主机名字符串。
 
-8. **桌面模块分三层，切换靠 `let` 绑定**：`hosts/<host>/default.nix` 顶部的 `let desktop = "<name>";` 同时决定 `my.desktop` 的值与 `imports` 中 `./desktop/${desktop}/default.nix` 的路径；该目录再导入 `modules/desktop/<name>/` 下的实现（系统层 `system.nix` + Home Manager 层 `default.nix`）。**必须用 `let` 而非 `config.my.desktop`**：`imports` 求值早于 `config`，引用 `config` 会导致无限递归。一致性校验由**实现模块自己直接断言**：`modules/desktop/<name>/system.nix` 断言 `config.my.desktop == baseNameOf ./.`（即实现所在目录名），两侧来源独立（一处是 host 文件手写的 `let` 绑定，一处是文件实际所在目录），因此在任何主机上都通用，且重命名实现目录后自动跟随、无需手工同步。另由 `modules/system/config.nix` 用 `my.desktopImplementationLoaded` 兜底断言「至少加载了一个实现」，覆盖漏导入实现时连实现侧断言都不存在的情况。
+8. **桌面模块分三层，切换靠 `let` 绑定**：`hosts/<host>/default.nix` 顶部的 `let desktop = "<name>";` 同时决定 `my.desktop` 的值与 `imports` 中 `./desktop/${desktop}/default.nix` 的路径；该目录再导入 `modules/desktop/<name>/` 下的实现。**必须用 `let` 而非 `config.my.desktop`**：`imports` 求值早于 `config`，引用 `config` 会导致无限递归。实现入口断言 `config.my.desktop == baseNameOf ./.`（Noctalia 为 `default.nix`，其他现有层为 `system.nix`），另由 `modules/system/config.nix` 用 `my.desktopImplementationLoaded` 兜底断言至少加载一个实现。
 
 9. **桌面专属的 Home Manager 配置由桌面层用 `home-manager.sharedModules` 挂载**：桌面无关的 HM 模块才放在全局接线模块 `modules/core.nix` 的 `home-manager.users.<name>.imports` 里（原位于 `flake.nix`，分拆后接线由 `modules/core.nix` 承接）。**禁止**把 DMS 生态的模块（`dms.homeModules.dank-material-shell`、`danksearch`、`dankcalendar`）或桌面专属的 `home.activation` 步骤写进 `modules/core.nix`，否则切换桌面后仍然生效（曾导致 KDE 下残留 `dms.service`、`dsearch.service`、`fcitx5-dms-theme-sync` 及 `restoreDesktopConfig` 激活步骤）。系统层模块经 `specialArgs` 拿到 `inputs`，可直接引用自己桌面所需的 input，无需在 `modules/core.nix` 为该桌面加 overlay 或 `extraSpecialArgs`。
 
-10. **Noctalia 桌面层与 DMS 并列，外观声明式、niri 配置按会话隔离**：`modules/desktop/noctalia-with-niri/` 的 shell 取锁定 nixpkgs 的 `noctalia` 5.6.0，登录器用 `services.displayManager.dux-greeter`，两者都不新增 flake input。外观（头像、壁纸、配色、应用配色模板）由 `programs.noctalia.settings` 声明进 `~/.config/noctalia/config.toml`：Noctalia 先读该目录的 `*.toml`、最后读界面写入的 `~/.local/state/noctalia/settings.toml`，因此声明默认值不会挡住在图形界面里修改，与决策 1 的「DMS 拥有运行配置」并不冲突。niri 侧不共用 DMS 的 `~/.config/niri/config.kdl`，改读 `~/.config/niri-noctalia/config.kdl`。`gtk.enable` 不启用；共享桌面模块启用 `qt.enable` 并通过 `qt.qt6ctSettings` 声明 qt6ct，模板渲染出的应用配色文件保持可写。深浅色按日出日落自动切换，壁纸另由钩子跟随模式。具体原因与复查方法见 `MAINTENANCE.md`。
+10. **Noctalia 桌面层与 DMS 并列**：`modules/desktop/noctalia/` 共享 shell 配置并支持 Umbriel、niri 和两种登录器，默认 Umbriel 加 Noctalia Greeter。外观由 `programs.noctalia.settings` 声明，运行时状态文件可覆盖默认值；niri 和 Noctalia 均使用默认配置位置。声明坐标时按日出日落切换，未声明时默认深色。具体原因与复查方法见 `MAINTENANCE.md`。
 
 ## Niri 配置文件管理
 
-- `~/.config/niri/config.kdl` 和 `~/.config/niri/dms/*.kdl` 是普通可写文件，由 DMS/Niri 在运行时管理（决策 1）。
-- DMS/Niri 可变配置快照保存在 `user_profiles/mooling/desktop-config/`，仅用于备份和审查；Noctalia 层唯一可写的 KDL 是 `~/.config/niri-noctalia/custom.kdl`，单独往返于 `user_profiles/mooling/niri-noctalia/`。
+- DMS 桌面中 `~/.config/niri/config.kdl` 和 `~/.config/niri/dms/*.kdl` 是普通可写文件，由 DMS/Niri 在运行时管理（决策 1）；Noctalia 的 niri 会话则声明式管理默认路径的主配置。
+- DMS/Niri 可变配置快照保存在 `user_profiles/mooling/desktop-config/`，仅用于备份和审查；Noctalia 层的手工覆盖是 `~/.config/niri/custom.kdl`，单独往返于 `user_profiles/mooling/niri-noctalia/`。
 - 需要重新生成时：`echo -e "1\n1-3\n1\ny" | DMS_PRIVESC=sudo dms setup`
 - 需要版本化时，从 `~/.config/niri/` 和 `~/.config/DankMaterialShell/` 更新快照，再用 `git diff` 审查，确认后把改动与提交信息交给用户提交。
 
-## noctalia-with-niri 桌面层
+## noctalia 桌面层
 
-`modules/desktop/noctalia-with-niri/` 是与 `dms-with-niri` 并列的桌面层，目前由 `hosts/vmware` 使用；`hosts/mooling-laptop` 已切到 `umbriel-with-noctalia`，切回只需把主机文件顶部的 `desktop` 改回来。其它主机切换同理，并在 `hosts/<host>/desktop/noctalia-with-niri/` 准备同名目录。
+`modules/desktop/noctalia/` 是与 `dms-with-niri` 并列的桌面层，由 `hosts/vmware` 和 `hosts/mooling-laptop` 使用。`my.noctalia.compositor` 可选 `umbriel`（默认）和 `niri`，`my.noctalia.loginManager` 可选 `noctalia-greeter`（默认）和 `dux-greeter`。主机层通过 `hosts/<host>/desktop/noctalia/` 设置选项与硬件差异；所有实现静态导入，用条件配置切换，不能在 `imports` 中读取选项。
 
 ### 组成与来源
 
 - shell：锁定 nixpkgs 里的 `noctalia` 5.6.0（C++ 写的 v5，不是 Quickshell 的 v4 `noctalia-shell`），cache.nixos.org 已缓存，不需要本地编译。没有采用上游 flake 的 cachix 缓存：官方说明 `inputs.nixpkgs.follows` 会改变推导哈希、导致缓存失效，而缓存命中正是选 nixpkgs 版本的理由。
-- 登录器：`services.displayManager.dux-greeter`（nixpkgs 自带模块，界面跑在 niri 里，并用 `configHome` 复用 `~/.config/DankMaterialShell` 的既有外观）。不能用 `noctalia-greeter`：它自带的 wlroots 合成器在这台 VM 的 vmwgfx 上无法处理 dmabuf 缓冲，两次绕过均失败，证据见 `MAINTENANCE.md`。
+- 登录器：笔记本使用 `noctalia-greeter`；VMware 使用运行在 niri 里的 `dux-greeter`，原因见 `MAINTENANCE.md`。选择 dux 时 niri 也是登录器依赖，即使会话合成器是 Umbriel 亦然。
 
 ### 配置分层与外观
 
-Noctalia 按目录读配置：`~/.config/noctalia/*.toml` 先读，界面写入的 `~/.local/state/noctalia/settings.toml` 最后读并覆盖。所以 `programs.noctalia.settings`（Home Manager 生成只读的 `config.toml`）既能声明默认外观，也不会挡住图形设置菜单。声明集中在 `modules/desktop/noctalia-with-niri/default.nix`，深浅色切换所需的坐标与钩子在同目录的 `theme-auto.nix`：
+Noctalia 按目录读配置：`~/.config/noctalia/*.toml` 先读，界面写入的 `~/.local/state/noctalia/settings.toml` 最后读并覆盖。共享声明在 `modules/desktop/noctalia/shell.nix`，深浅色回退与钩子在同目录 `theme-auto.nix`：
 
 - 头像：`shell.avatar_path = "~/.face"`，即 `modules/home/mooling/avatar.nix` 安装的文件。Noctalia 会同时更新 AccountsService 的 `IconFile`，其它读 AccountsService 的组件（如登录界面）可复用同一张头像。
 - 壁纸：`enabled` + `directory = "~/.local/share/wallpapers"`（`modules/home/defaults/theme.nix` 放置的深浅两张）。`wallpaper.default.path` 指向深色那张，但它只是首次启动的种子，实际显示哪张由 `theme-auto.nix` 的钩子按当前模式挑选。
 - 配色：`source = "wallpaper"` 加 `wallpaper_scheme = "m3-content"`，沿用 DMS 时期由壁纸生成调色板的方式；想固定调色板就改成 `source = "builtin"` 与调色板名。
-- 深浅色：`theme.mode = "auto"`，`shell_mode` 默认 `follow`，所以状态栏、各应用配色模板与壁纸一起翻转。
+- 深浅色：完整坐标启用 `theme.mode = "auto"`，未配置坐标默认 `dark`；`shell_mode` 默认 `follow`。
 - 应用配色模板：`alacritty`、`ghostty`、`gtk3`、`gtk4`、`qt`、`kcolorscheme`，加上本层自定义的 `kitty-colors`、`niri-colors`、`nvim-palette`。上游内置的 `niri`、`kitty` 模板与社区 `neovim` 模板都因副作用不启用，各自的替代方案、代价与移除条件见 `MAINTENANCE.md`。`kcolorscheme` 的输出 `~/.local/share/color-schemes/noctalia.colors` 同时是 fcitx5 候选窗同步脚本的数据源。
 - 设置界面里挑过的外观与控件偏好已按项固化进 `config.toml`（状态栏、Dock 与图标阴影、热区动作、锁屏模糊与空密码及组件布局、日历与事件地点、蓝牙、插件与插件挂件、启动器固定应用、Shell 字体/秒级时间/半透明设置窗/屏幕圆角/应用操作/systemd 启动、Umbriel 概览关闭、时钟/电池/媒体/网络四个控件、`btop` 内置模板与 `fcitx5`/`fzf`/`starship` 社区模板）。除凭据与壁纸外尽量声明式；筛法、刻意排除的运行时状态与生效边界见 `MAINTENANCE.md`。
-- 仍由运行时可写、不由 Home Manager 占用的文件：模板渲染出的 `~/.config/gtk-{3,4}.0/noctalia.css`、`~/.config/qt{5,6}ct/colors/noctalia.conf`、`~/.local/share/color-schemes/noctalia.colors`、终端的 `noctalia*` 主题文件，以及 DMS 拥有的 `~/.config/niri/`。`gtk.enable` 不启用；共享 `ui.nix` 通过 `qt.qt6ctSettings` 声明只读的 `~/.config/qt6ct/qt6ct.conf` 并选择动态生成的 KDE 配色，qt6ct 的设置须修改 Nix 配置而不是图形界面。同目录下给 GTK 应用做毛玻璃的 `noctalia-glass.css` 与承载它的 `gtk.css` 也属于这一类，细节见 `MAINTENANCE.md`。
+- 仍由运行时可写、不由 Home Manager 占用的文件：模板渲染出的 `~/.config/gtk-{3,4}.0/noctalia.css`、`~/.config/qt{5,6}ct/colors/noctalia.conf`、`~/.local/share/color-schemes/noctalia.colors`、终端的 `noctalia*` 主题文件和 niri 的 `noctalia.kdl`、`custom.kdl`。`gtk.enable` 不启用；共享 `ui.nix` 通过 `qt.qt6ctSettings` 声明只读的 `~/.config/qt6ct/qt6ct.conf` 并选择动态生成的 KDE 配色，qt6ct 的设置须修改 Nix 配置而不是图形界面。同目录下给 GTK 应用做毛玻璃的 `noctalia-glass.css` 与承载它的 `gtk.css` 也属于这一类，细节见 `MAINTENANCE.md`。
 
 ### 深浅色自动切换
 
-`theme.mode = "auto"`，位置与钩子都在 `theme-auto.nix`：`address = "赣州"` 加坐标 `25.70387` / `115.34822`。Noctalia 解析 `auto` 的顺序是 `auto_locate`（按 IP 定位）、非空 `address`（地理编码）、手填坐标；`auto_locate` 关闭是因为 VM 的出口 IP 会定位到机房，离线且没有缓存时回落到坐标。`custom_schedule` 保持关闭，开启它必须同时给出 `sunset` 与 `sunrise`，否则 `noctalia config validate` 会判为配置错误。Noctalia 只翻转自己的调色板、不会重新应用壁纸图，所以 `hooks.started` 与 `hooks.theme_mode_changed` 指向同一个脚本，按解析后的模式切换壁纸，副作用是图形界面手动选的壁纸会在下一次模式翻转时被覆盖。坐标取舍、钩子细节与复查方法见 `MAINTENANCE.md`。注意 `~/.local/state/noctalia/settings.toml` 里若残留 `[theme] mode = "dark"`，会盖过 `config.toml` 的 `auto`（旧版本装过的手动覆盖），用 `noctalia msg theme-mode-set auto` 或在界面里改一次即可。
+主机同时声明 `my.solarLocation.latitude` 与 `longitude` 时启用 `auto`，不声明时默认 `dark`，不自动定位。笔记本额外指定 `address = "赣州"`；Noctalia 可用网络地理编码地址，离线回落到坐标。壁纸钩子跟随解析后的模式，用户运行时设置仍可覆盖声明的默认值。细节见 `MAINTENANCE.md`。
 
 ### 会话与切换
 
-- shell 由 `programs.noctalia.systemd.enable` 的用户服务拉起，target 是 `graphical-session.target`（niri 会话会启动它），所以不需要 niri 的 `spawn-at-startup`：niri 配置之所以声明式，是为了配置隔离，不是为了启动 shell。
+- shell 由 `programs.noctalia.systemd.enable` 的用户服务拉起，target 是 `graphical-session.target`（niri 会话会启动它），所以不需要 niri 的 `spawn-at-startup`。
 - 锁屏走 PAM 的 `login` 服务，没有独立的 PAM service 可挂钩。`modules/optional/howdy.nix` 出于解锁 GNOME Keyring 的考虑在 `login` 上禁用了 Howdy，因此 Noctalia 的锁屏一律要求密码；恢复人脸认证会连带影响 greeter。
-- 登录器用 `dux-greeter`，并保留 `getty@tty2` 作逃生通道：模板实例单元必须同时声明 `wantedBy = [ "getty.target" ]`，只设 `enable` 不会启动。原因与核对方法见 `MAINTENANCE.md`。
-- 登录后核对：`journalctl --user -u niri | grep "loaded config"` 应为 `~/.config/niri-noctalia/config.kdl`，`systemctl --user show niri.service -p Environment` 应含 `NIRI_CONFIG`，`systemctl --user status noctalia.service` 应为 active。
+- 两种登录器均保留 `getty@tty2` 作逃生通道。原因与核对方法见 `MAINTENANCE.md`。
+- 登录后核对：`journalctl --user -u niri | grep "loaded config"` 应为 `~/.config/niri/config.kdl`，`systemctl --user status noctalia.service` 应为 active。
 
-### niri 配置隔离
+### niri 配置管理
 
-两个桌面模块此前共用 `~/.config/niri/config.kdl`，切桌面会互相留下 include 与键位。现在按会话隔离：
-
-- niri 支持 `-c/--config` 与 `NIRI_CONFIG` 环境变量。本层在 `system.nix` 里给 `systemd.user.services.niri` 加 drop-in（`environment.NIRI_CONFIG`），指向 `~/.config/niri-noctalia/config.kdl`；`dms-with-niri` 完全不设该变量，继续读默认路径。一次会话只读一个配置，两个桌面互不读写。
-- 本层配置是声明式的：`modules/desktop/noctalia-with-niri/niri-config.kdl`（真实 KDL，便于 review 与 `niri validate`）。`niri.nix` 在构建期把该配置、渲染后的配色与 `niri-custom-default.kdl` 一起放进临时目录跑 `niri validate`：相对 include 按 niri 收到的那条路径所在目录解析（已用软链实测：软链目录生效，而不是 store 里的真实文件所在目录）。占位符 `@REGION_RECORD@` 与 `@NIRI_INPUT_PORTAL@` 在构建时替换为实际路径，文件本身不含用户名或主机名。
-- 主机专属设置走 `include "host.kdl"`，放在共享默认值之后因此覆盖默认值：`hosts/vmware/desktop/noctalia-with-niri/niri-host.kdl` 给出 `Virtual-1` 的 mode/scale，同目录的 `niri-host.nix` 通过 `home-manager.sharedModules` 用 `lib.mkForce` 覆盖层里那份空默认文件（host 桌面目录是作为系统模块导入的，不能直接设 HM 选项）。
-- 配色走 `include "noctalia.kdl" optional=true`，指向由自定义模板 `niri-colors` 渲染的同名文件，不再碰 DMS 的 `~/.config/niri/`。构建期额外断言「两个文件都已就位时不得出现 `optional include not found`」，避免 include 名与模板 `output_path` 改歪后无声退回默认配色（可选 include 缺失只警告、退出码仍为 0）。
-- 手工叠加修改走 `include "custom.kdl" optional=true`，放在两个 include 之后：`~/.config/niri-noctalia/custom.kdl` 是唯一可写的 KDL，由 `niri.nix` 的 `home.activation.seedNiriCustomConfig` 在文件缺失时播种一份带注释的模板，之后不再改写，删掉即可恢复模板。它不能放进 `xdg.configFile`（那会变成只读 store 符号链接）。图形化编辑用 NiriMod，`nirimod` 命令已注入 `--config` 指向这个文件。各节合并粒度、背景模糊与概览壁纸的声明方式、NiriMod 的传参注意事项都在 `MAINTENANCE.md`。
-- 失败行为：`custom.kdl` 缺失只警告、不致命；文件存在却语法错误则 `niri validate` 退出码为 1（`optional=true` 也挡不住），热重载会保留当前配置并弹出提示，但下次登录会退回 niri 内置默认配置。因此改动后应先 `niri validate -c ~/.config/niri-noctalia/config.kdl` 再重启会话。
+本层与 DMS 均使用默认 `~/.config/niri/`，不再按会话隔离。切换桌面前须备份并处理目标路径已有文件：DMS 文件可能阻止 Home Manager 激活，反向切换则须确保 DMS 获得可写配置，不能假定两套配置兼容。
+- 本层配置是声明式的：`modules/desktop/noctalia/compositor/niri/niri-config.kdl`（真实 KDL，便于 review 与 `niri validate`）。`niri.nix` 在构建期把该配置、渲染后的配色与 `niri-custom-default.kdl` 一起放进临时目录跑 `niri validate`：相对 include 按 niri 收到的那条路径所在目录解析（已用软链实测：软链目录生效，而不是 store 里的真实文件所在目录）。占位符 `@REGION_RECORD@` 与 `@NIRI_INPUT_PORTAL@` 在构建时替换为实际路径，文件本身不含用户名或主机名。
+- 主机专属设置走 `include "host.kdl"`，放在共享默认值之后因此覆盖默认值：`hosts/vmware/desktop/noctalia/niri-host.kdl` 给出 `Virtual-1` 的 mode/scale，同目录的 `niri-host.nix` 通过 `home-manager.sharedModules` 用 `lib.mkForce` 覆盖层里那份空默认文件（host 桌面目录是作为系统模块导入的，不能直接设 HM 选项）。
+- 配色走 `include "noctalia.kdl" optional=true`，指向由自定义模板 `niri-colors` 渲染到默认 niri 目录的同名文件。构建期额外断言「两个文件都已就位时不得出现 `optional include not found`」，避免 include 名与模板 `output_path` 改歪后无声退回默认配色（可选 include 缺失只警告、退出码仍为 0）。
+- 手工叠加修改走 `include "custom.kdl" optional=true`，放在两个 include 之后：`~/.config/niri/custom.kdl` 可写，目标缺失时激活步骤优先复制旧的 `~/.config/niri-noctalia/custom.kdl`，旧文件也不存在时播种模板；目标已存在时保留原内容。旧文件不会删除，若要恢复模板需同时处理旧副本。图形化编辑用 NiriMod，`nirimod` 命令已注入 `--config` 指向这个文件。各节合并粒度、背景模糊与概览壁纸的声明方式、NiriMod 的传参注意事项都在 `MAINTENANCE.md`。
+- 失败行为：`custom.kdl` 缺失只警告、不致命；文件存在却语法错误则 `niri validate` 退出码为 1（`optional=true` 也挡不住），热重载会保留当前配置并弹出提示，但下次登录会退回 niri 内置默认配置。因此改动后应先 `niri validate -c ~/.config/niri/config.kdl` 再重启会话。
 - `custom.kdl` 的备份往返：`./scripts/backup.sh niri-custom-snapshot mooling` 抓取到 `user_profiles/mooling/niri-noctalia/custom.kdl`，`niri-custom-apply` 覆盖回机器（恢复前连同真实的 `config.kdl`、`host.kdl`、`noctalia.kdl` 一起校验，不过直接拒绝）。
-- 手动命令与嵌套运行的 niri 不经过该单元，默认仍读 `~/.config/niri/config.kdl`，需要时自行加 `-c`。
+- 手动命令与嵌套运行的 niri 默认也读取 `~/.config/niri/config.kdl`，除非环境或命令行另有指定。
 
 ### 从 DMS 层移植时的取舍
 
@@ -126,17 +124,17 @@ Noctalia 按目录读配置：`~/.config/noctalia/*.toml` 先读，界面写入�
 
 ### 认证代理
 
-- **polkit 认证代理由 Noctalia 自带，上游默认关闭**：`shell.polkit_agent` 默认 `false`，本层在 `default.nix` 里显式开启。本层没有导入 niri-flake 的 Home Manager 模块，所以不存在 `niri-flake-polkit` 单元，也没有第二个候选代理，会话里的图形授权全部由它回答。核对命令：`noctalia config export | grep polkit` 应包含 `polkit_agent = true`，且 `journalctl --user -u noctalia | grep polkit` 应出现 `registered Polkit authentication agent at /org/noctalia/PolkitAuthenticationAgent` 与 `polkit authentication agent active`。注意代理不占用系统总线上的知名名字：`busctl --system ... GetNameOwner s org.freedesktop.PolicyKit1.AuthenticationAgent` 会答 `The name does not have an owner`，它是经 Authority 的注册接口挂上去的，判断代理是否存在要看日志而不是这个名字。图形设置里仍可在 Security 分组关闭它，界面写的是 `~/.local/state/noctalia/settings.toml`，优先级高于本层的 `config.toml`。
+- **polkit 认证代理由 Noctalia 自带，上游默认关闭**：`shell.polkit_agent` 默认 `false`，本层在 `shell.nix` 里显式开启。本层没有导入 niri-flake 的 Home Manager 模块，所以不存在 `niri-flake-polkit` 单元，也没有第二个候选代理，会话里的图形授权全部由它回答。核对命令：`noctalia config export | grep polkit` 应包含 `polkit_agent = true`，且 `journalctl --user -u noctalia | grep polkit` 应出现 `registered Polkit authentication agent at /org/noctalia/PolkitAuthenticationAgent` 与 `polkit authentication agent active`。注意代理不占用系统总线上的知名名字：`busctl --system ... GetNameOwner s org.freedesktop.PolicyKit1.AuthenticationAgent` 会答 `The name does not have an owner`，它是经 Authority 的注册接口挂上去的，判断代理是否存在要看日志而不是这个名字。图形设置里仍可在 Security 分组关闭它，界面写的是 `~/.local/state/noctalia/settings.toml`，优先级高于本层的 `config.toml`。
 
-## umbriel-with-noctalia 桌面层（试验）
+## Noctalia 的 Umbriel 合成器（试验）
 
-`modules/desktop/umbriel-with-noctalia/` 与 `noctalia-with-niri` 并列：同一套 Noctalia 外观，合成器换成 Noctalia 团队的 Umbriel。**`hosts/mooling-laptop` 已启用**；切回 niri 只需把 `hosts/mooling-laptop/default.nix` 顶部的 `desktop` 改回 `noctalia-with-niri`。
+`modules/desktop/noctalia/compositor/umbriel/` 是 Noctalia 桌面层的默认合成器。笔记本已启用；改用 niri 时在主机的 Noctalia 桌面配置中设置 `my.noctalia.compositor = "niri"`。
 
-- **配置是真实 TOML**：`umbriel.nix` 通过 `xdg.configFile` 把 `umbriel-config.toml` 安装成只读的 `~/.config/umbriel/config.toml`（本层不导入上游 Home Manager 模块）。主机输出放在 `hosts/<host>/desktop/umbriel-with-noctalia/umbriel-host.toml`，通过同目录 `umbriel-host.nix` 覆盖 layer 的 `host.toml`（`lib.mkForce`），由配置末尾的 `[include.optional]` 引入。Noctalia 的调色板由 `user.umbriel-colors` 模板渲染到 `noctalia.toml`，不启用官方 `umbriel` 内置模板，原因见 `MAINTENANCE.md`。
+- **配置是真实 TOML**：`umbriel.nix` 通过 `xdg.configFile` 把 `umbriel-config.toml` 安装成只读的 `~/.config/umbriel/config.toml`（本层不导入上游 Home Manager 模块）。主机输出放在 `hosts/<host>/desktop/noctalia/umbriel-host.toml`，通过同目录 `umbriel-host.nix` 覆盖 layer 的 `host.toml`（`lib.mkForce`），由配置末尾的 `[include.optional]` 引入。Noctalia 的调色板由 `user.umbriel-colors` 模板渲染到 `noctalia.toml`，不启用官方 `umbriel` 内置模板，原因见 `MAINTENANCE.md`。
 - **构建期校验**：`system.nix` 用本层安装的同一份 Umbriel 二进制对 `umbriel-config.toml` 跑 `umbriel config validate`，校验后的文件经 `home-manager.extraSpecialArgs` 交给 `umbriel.nix` 安装。主机 TOML 不在构建期校验，改动后应在会话里跑一次 `umbriel config validate`。
-- **共享模块**：`terminal.nix`、`ui.nix`、`fcitx-theme-sync.nix`、`theme-auto.nix` 从 `noctalia-with-niri` 导入，不复制；主机侧键盘背光单元也从 sibling 主机目录导入。改这些文件要同时验证两个桌面层。
+- **共享模块**：`terminal.nix`、`ui.nix`、`fcitx-theme-sync.nix`、`theme-auto.nix` 位于 Noctalia 根目录，改动时应验证两种合成器。
 - **门户**：NixOS 模块安装 `xdg-desktop-portal-umbriel`；`xdg-portals.nix` 把 ScreenCast、Screenshot、InputCapture 与 GlobalShortcuts 指过去，因此本层不需要 `niri-input-portal`，也没有 `Mod+Shift+Space` 逃生键。
-- **登录器**：本层用 `services.displayManager.noctalia-greeter`（greetd 加其自带的 wlroots 合成器），不再启用 `programs.niri`，登录界面与会话合成器互相独立。外观由 `shell.greeter_sync.auto_sync` 推送到 `/var/lib/noctalia-greeter/`，`passwordlessSyncUsers` 只放开外观与输出同步。`getty@tty2` 保留为逃生通道。VMware 主机仍留在 `noctalia-with-niri` 与 dux-greeter，原因见 `MAINTENANCE.md`。
+- **登录器**：默认 `services.displayManager.noctalia-greeter`，也可选 dux；外观同步和 VMware 的兼容性见 `MAINTENANCE.md`。
 - **包与模块来自 nixpkgs**：锁定 nixpkgs 已收录 `umbriel`、`xdg-desktop-portal-umbriel` 与 `programs.wayland.umbriel`，不新增 flake input，也就能命中 `cache.nixos.org`。版本跟随 nixpkgs，若需要更新于 nixpkgs 的特性再评估上游 `cachix` 分支，原因与复查方法见 `MAINTENANCE.md`。
 
 ## 已修复的关键问题

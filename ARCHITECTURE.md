@@ -1,6 +1,6 @@
 # 架构
 
-本文档记录系统的目标架构与重构方向。当前仓库尚未按此实现，代码保持现状，仅将设计固化在此，后续按迁移步骤逐步落地。
+本文档记录系统的目标架构与重构方向。部分设计已逐步落地，其余仍是后续迁移目标。
 
 ## 设计目标
 
@@ -33,8 +33,8 @@
 | `my.displayMonitors` | attrset | `{ }` | 否 | 主机全部显示器及其配置；未配置的项由下游自动识别，结构尚未定义 |
 | `my.desktopLayer` | string | 无 | 条件必填 | 桌面环境层；`my.noDisplay = false` 时必填 |
 | `my.loginManager` | string | 无 | 否 | 登录管理器（Greeter、SDDM 等），缺失时用桌面层提供的默认值 |
-| `my.solarLocation.latitude` | float | 无 | 否 | 昼夜识别纬度；无默认值，被引用时必须由主机声明 |
-| `my.solarLocation.longitude` | float | 无 | 否 | 昼夜识别经度；同上 |
+| `my.solarLocation.latitude` | float 或 null | `null` | 否 | 昼夜识别纬度；与经度同时设置或同时省略 |
+| `my.solarLocation.longitude` | float 或 null | `null` | 否 | 昼夜识别经度；与纬度同时设置或同时省略 |
 
 ### 用户
 
@@ -64,11 +64,12 @@
 - `my.desktopLayer` 指向 `modules/desktop/<name>/` 下的桌面环境实现，例如合并后的 `noctalia` 层。
 - 显示协议与合成器配置必须集成在桌面环境层内部，不能作为独立的合成器层单独提供。一个 `my.desktopLayer` 值对应一套完整可用的桌面。
 - `my.loginManager` 由桌面环境层支持；不同层可提供不同的默认登录管理器。该选项只选择层内已支持的方案，不能引入层外的实现。
+- Noctalia 层已实现内部选择：`my.noctalia.compositor` 支持 `umbriel`（默认）和 `niri`，`my.noctalia.loginManager` 支持 `noctalia-greeter`（默认）和 `dux-greeter`。这两个是当前层内部选项，不等同于尚未实现的通用 `my.loginManager`。
 
 ### 昼夜位置
 
-- `my.solarLocation.latitude` 与 `my.solarLocation.longitude` 没有默认值，也不做自动定位。
-- 任何依赖昼夜切换的模块（例如主题自动切换、登录界面明暗选择）在引用这两个值时，必须由主机层显式声明；未声明时求值直接失败，这是刻意设计，避免静默使用错误坐标。
+- `my.solarLocation.latitude` 与 `my.solarLocation.longitude` 默认为 `null`，不做自动定位；如果声明，必须同时提供两个坐标。
+- 未声明坐标不得阻塞求值、构建或运行。Noctalia 在这种情况下默认使用深色主题，dux-greeter 的启动外观也使用深色；声明坐标后才启用日出日落切换。已有运行时设置仍可能覆盖声明的主题默认值。
 
 ## 校验与推导规则
 
@@ -80,7 +81,7 @@
 4. `my.noDisplay = false` 时 `my.desktopLayer` 必须有值，且对应的桌面实现必须被导入。
 5. `my.noDisplay = true` 时不要求 `my.desktopLayer`，相关配置整体跳过。
 6. `my.timeZone` 按「显式值、`zh_CN` 推导、系统自动识别」的顺序求值。
-7. `my.solarLocation` 未配置时不报错，只有引用它的模块才要求它存在。
+7. `my.solarLocation` 可省略，纬度和经度须同时存在或同时缺省；依赖位置的模块必须提供无坐标回退。
 
 ## 边界：不属于 my.* 的内容
 
@@ -97,7 +98,7 @@
 | `my.hostname` | `my.hostname` | 保留，增加与目录名一致性断言 |
 | `my.desktop` | `my.desktopLayer` | 重命名；合并桌面层后取值可能简化为 `noctalia` |
 | `my.displayScale` | `my.displayScale` | 保留 |
-| `my.solarLocation` | `my.solarLocation` | 保留，明确「无默认值、引用才要求」 |
+| `my.solarLocation` | `my.solarLocation` | 保留，坐标可同时省略，消费方提供回退 |
 | `my.desktopImplementationLoaded` | 同上 | 保留为内部标志，用于「至少加载一个桌面实现」的兜底断言 |
 | 无 | `my.userlist` | 新增，`modules/system/users.nix` 消费 |
 | 无 | `my.locale` | 新增，`modules/system/i18n.nix` 消费 |

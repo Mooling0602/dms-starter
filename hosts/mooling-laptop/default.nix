@@ -6,7 +6,7 @@ let
   # config.my.desktop here would recurse infinitely.
   # desktop = "dms-with-niri";
   # desktop = "kde-plasma";
-  desktop = "umbriel-with-noctalia";
+  desktop = "noctalia";
 in
 
 {
@@ -17,7 +17,7 @@ in
   my.hostname = hostname;
   my.desktop = desktop;
   # Matches the scale of the niri output block in
-  # ./desktop/noctalia-with-niri/niri-host.kdl.
+  # ./desktop/noctalia/niri-host.kdl and the Umbriel host TOML.
   my.displayScale = 1.5;
 
   # Ganzhou, Jiangxi. Shared by Noctalia's auto schedule and the login screen.
