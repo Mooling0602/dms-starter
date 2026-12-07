@@ -130,7 +130,6 @@ in
     dsh-desktop # DeepSeek Harness Desktop (build from git source)
     opencode # Coding agent CLI
     opencode-desktop # Coding agent GUI
-    zed-editor # Rust based IDE
     reasonix # Coding agent CLI
     qoder # AI platform
     qoder-ide # AI IDE

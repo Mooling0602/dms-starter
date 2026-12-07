@@ -15,6 +15,7 @@ in
     ./defaults/nvchad.nix
     ./defaults/wine.nix
     ./defaults/terminal.nix
+    ./defaults/zed.nix
     ./defaults/file-manager.nix
     ./defaults/xdg.nix
     ./${username}/default.nix
