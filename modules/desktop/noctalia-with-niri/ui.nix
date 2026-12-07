@@ -39,11 +39,15 @@
 #
 # The Qt variables below are the ones the DMS layer sets for the same niri
 # session. They configure the session rather than a file, so they do not block
-# Noctalia from writing its own colors. Fonts, cursors, the icon theme and the
-# wallpaper files remain in modules/home/defaults/theme.nix.
+# Noctalia from writing its own colors. Fonts, cursors, the icon theme package
+# and the wallpaper files remain in modules/home/defaults/theme.nix.
 
 {
   home.packages = with pkgs; [ adw-gtk3 ];
+
+  # GTK and the Settings portal need an explicit selection, not just the
+  # installed icon theme package. Keep Noctalia's generated files writable.
+  dconf.settings."org/gnome/desktop/interface".icon-theme = "Tela";
 
   # Copy the glass stylesheets into ~/.config and make sure gtk.css imports
   # them. Both files are written as plain files rather than through

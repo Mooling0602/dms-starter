@@ -38,6 +38,10 @@ nvidia_sync_workaround = true
 XCURSOR_THEME = "breeze_cursors"
 XCURSOR_SIZE = "24"
 
+[input.cursor]
+theme = "breeze_cursors"
+size = 24
+
 [input.keyboard]
 layout = "cn"
 repeat_rate = 25
