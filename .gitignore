@@ -11,3 +11,4 @@ reasonix.toml
 .*.nix
 *.patch
 !patches/*
+.cache/
