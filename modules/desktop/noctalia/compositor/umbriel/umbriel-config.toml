@@ -135,6 +135,7 @@ match.app_id = [
   "^WXWork$",
   "^whatsapp$",
   "^WhatsApp$",
+  "clash-verge",
 ]
 block_capture = true
 
