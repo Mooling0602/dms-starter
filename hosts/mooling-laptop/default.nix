@@ -77,6 +77,9 @@ in
 
   boot.resumeDevice = "/dev/disk/by-uuid/a501b045-c049-49c5-bea8-bdb84e0651f1";
 
+  zramSwap.enable = true;
+  services.earlyoom.enable = true;
+
   networking.hostName = config.my.hostname;
 
   services.howdy.settings.video.device_path =
