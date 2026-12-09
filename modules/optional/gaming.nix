@@ -6,6 +6,7 @@
 {
   programs.steam = {
     enable = true;
+    package = pkgs.steamWithMillennium;
     # extest.enable = true;
     protontricks.enable = true;
     # Scoped to this module: only hosts importing gaming.nix get dw-proton,
