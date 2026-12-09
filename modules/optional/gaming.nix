@@ -13,6 +13,7 @@
     # unlike the former global wiring in flake.nix.
     extraCompatPackages = [
       inputs.dw-proton.packages.x86_64-linux.dw-proton
+      pkgs.proton-ge-bin
     ];
   };
 
