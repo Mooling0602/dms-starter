@@ -19,6 +19,9 @@
     defaults.monitored = "-a -s (S/../.././02|L/../../7/04) -W 2,65,75";
   };
 
+  # Resolve conflicting module defaults while keeping smartd notifications.
+  services.systembus-notify.enable = true;
+
   # `wall` must stay enabled: the NixOS smartd module emits the
   # `-m <nomailer> -M exec` hook only when mail, wall or x11 is enabled, so
   # disabling all three would silently drop systembus-notify too.
