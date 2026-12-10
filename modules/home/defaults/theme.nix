@@ -1,21 +1,33 @@
-{ pkgs, displayScale, ... }:
+{
+  config,
+  pkgs,
+  displayScale,
+  ...
+}:
 
 # Home-manager module, has been imported by default.
 
 {
+  # Expose the cursor files in user icon directories visible to Steam Runtime.
+  home.pointerCursor = {
+    package = pkgs.kdePackages.breeze;
+    name = "breeze_cursors";
+    size = 24;
+  };
+
   # Xft.dpi is the font DPI X11 clients read, WPS among them, and it follows the
   # host's compositor scale. It only reaches the X server through the
   # spawn-at-startup hook in the niri config; nothing loads ~/.Xresources on its
   # own under xwayland-satellite.
   xresources.properties = {
-    "Xcursor.size" = 24;
+    "Xcursor.size" = config.home.pointerCursor.size;
     "Xft.dpi" = builtins.floor (96 * displayScale);
   };
 
   dconf.settings = {
     "org/gnome/desktop/interface" = {
-      cursor-theme = "breeze_cursors";
-      cursor-size = 24;
+      cursor-theme = config.home.pointerCursor.name;
+      cursor-size = config.home.pointerCursor.size;
       # On Wayland, Chrome/GTK4 read this via xdg-desktop-portal
       # (Settings -> gtk).
       font-name = "Sarasa UI SC 11";
@@ -71,7 +83,6 @@
     # Qt theming and some kde utils; qt6ct is patched globally in overlays/qt6ct-kde.nix.
     qt6Packages.qt6ct
     libsForQt5.qt5ct
-    kdePackages.breeze
     kdePackages.plasma-integration
     kdePackages.qqc2-desktop-style
     kdePackages.kservice
