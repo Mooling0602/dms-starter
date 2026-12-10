@@ -44,6 +44,7 @@ in
     kdePackages.plasma-browser-integration # Seems useless, but just keep it
     kdePackages.gwenview # KDE Image viewer
     kdePackages.filelight # KDE storage size analyzer
+    kdePackages.krdc # KDE remote desktop client for vnc and rdp protocols
     # Qt 6 FileDialog exposes selectedFile rather than fileUrl.
     (kdePackages.krecorder.overrideAttrs (old: {
       postPatch = (old.postPatch or "") + ''
