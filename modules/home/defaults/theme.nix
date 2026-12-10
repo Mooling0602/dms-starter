@@ -10,6 +10,7 @@
 {
   # Expose the cursor files in user icon directories visible to Steam Runtime.
   home.pointerCursor = {
+    enable = true;
     package = pkgs.kdePackages.breeze;
     name = "breeze_cursors";
     size = 24;
