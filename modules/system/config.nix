@@ -37,6 +37,12 @@
       description = "Compositor output scale of this host's main display, set in hosts/<host>/default.nix.";
     };
 
+    my.passwordlessSudo = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = "Whether the primary user may run sudo without a password.";
+    };
+
     # Optional coordinates for anything that has to tell day from night.
     # Shared by both sides of the schedule when present: the desktop layer
     # hands it to Noctalia's [location] table, and the login screen uses it to

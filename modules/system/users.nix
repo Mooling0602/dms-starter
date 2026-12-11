@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 {
   hardware.uinput.enable = true;
@@ -33,7 +33,7 @@
         commands = [
           {
             command = "ALL";
-            # options = [ "NOPASSWD" ];
+            options = lib.optional config.my.passwordlessSudo "NOPASSWD";
           }
         ];
       }

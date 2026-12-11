@@ -20,6 +20,15 @@ in
   # ./desktop/noctalia/niri-host.kdl.
   my.displayScale = 1.5;
 
+  my.passwordlessSudo = true;
+
+  # Boot straight into the user session; greetd falls back to the greeter
+  # after logout.
+  services.greetd.settings.initial_session = {
+    command = "/run/current-system/sw/bin/niri-session";
+    user = config.my.username;
+  };
+
   imports = [
     ./hardware-configuration.nix
     ./clash-verge-fix.nix
