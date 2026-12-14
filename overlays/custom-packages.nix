@@ -8,8 +8,8 @@ final: prev:
   reasonix = inputs.llm-agents.packages.${final.stdenv.hostPlatform.system}.reasonix;
   # The package is named deepseek-harness in Mooling0602/nix-packages;
   # the binary it produces is dsh.
-  dsh = inputs.nix-packages.packages.${final.stdenv.hostPlatform.system}.deepseek-harness-git;
-  dsh-desktop = inputs.nix-packages.packages.${final.stdenv.hostPlatform.system}.deepseek-harness-desktop;
+  dsh = inputs.deepseek-harness-linux.packages.${final.stdenv.hostPlatform.system}.deepseek-harness-git;
+  dsh-desktop = inputs.deepseek-harness-linux.packages.${final.stdenv.hostPlatform.system}.deepseek-harness-desktop;
   qoder = inputs.nix-packages.packages.${final.stdenv.hostPlatform.system}.qoder;
   qoder-ide = inputs.nix-packages.packages.${final.stdenv.hostPlatform.system}.qoder-ide;
   clawd-on-desk = inputs.nix-packages.packages.${final.stdenv.hostPlatform.system}.clawd-on-desk;

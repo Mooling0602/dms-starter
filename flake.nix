@@ -33,6 +33,10 @@
       url = "github:Mooling0602/nix-packages";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    deepseek-harness-linux = {
+      url = "github:Mooling0602/deepseek-harness-linux";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     llm-agents = {
       url = "github:numtide/llm-agents.nix";
     };
