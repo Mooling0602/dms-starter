@@ -15,6 +15,7 @@
   ];
 
   environment.systemPackages = with pkgs; [
+    bubblewrap
     git
     vim
     curl
