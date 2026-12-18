@@ -4,6 +4,7 @@
   imports = [
     ../../../../modules/desktop/noctalia
     ./keyboard-backlight-sync.nix
+    ./howdy.nix
     ./niri-package.nix
     ./umbriel-gpu.nix
   ];

@@ -65,7 +65,7 @@
 
 ### 组成与来源
 
-- shell：锁定 nixpkgs 里的 `noctalia` 5.6.0（C++ 写的 v5，不是 Quickshell 的 v4 `noctalia-shell`），cache.nixos.org 已缓存，不需要本地编译。没有采用上游 flake 的 cachix 缓存：官方说明 `inputs.nixpkgs.follows` 会改变推导哈希、导致缓存失效，而缓存命中正是选 nixpkgs 版本的理由。
+- shell：锁定 nixpkgs 里的 `noctalia` 5.8.0（C++ 写的 v5，不是 Quickshell 的 v4 `noctalia-shell`）。笔记本仅单独编译同版本的 PAM helper，详情见 `MAINTENANCE.md`。
 - 登录器：笔记本使用 `noctalia-greeter`；VMware 使用运行在 niri 里的 `dux-greeter`，原因见 `MAINTENANCE.md`。选择 dux 时 niri 也是登录器依赖，即使会话合成器是 Umbriel 亦然。
 
 ### 配置分层与外观
@@ -87,7 +87,7 @@ Noctalia 按目录读配置：`~/.config/noctalia/*.toml` 先读，界面写入�
 ### 会话与切换
 
 - shell 由 `programs.noctalia.systemd.enable` 的用户服务拉起，target 是 `graphical-session.target`（niri 会话会启动它），所以不需要 niri 的 `spawn-at-startup`。
-- 锁屏走 PAM 的 `login` 服务，没有独立的 PAM service 可挂钩。`modules/optional/howdy.nix` 出于解锁 GNOME Keyring 的考虑在 `login` 上禁用了 Howdy，因此 Noctalia 的锁屏一律要求密码；恢复人脸认证会连带影响 greeter。
+- 笔记本的锁屏使用独立的 PAM 服务 `noctalia-lock`，按空回车启动 Howdy，识别失败后可输入密码；登录管理器继续通过 `login` 使用密码并解锁 oo7 keyring。实现与验证边界见 `MAINTENANCE.md`。
 - 两种登录器均保留 `getty@tty2` 作逃生通道。原因与核对方法见 `MAINTENANCE.md`。
 - 登录后核对：`journalctl --user -u niri | grep "loaded config"` 应为 `~/.config/niri/config.kdl`，`systemctl --user status noctalia.service` 应为 active。
 
@@ -114,7 +114,7 @@ Noctalia 按目录读配置：`~/.config/noctalia/*.toml` 先读，界面写入�
 | `fcitx-theme-sync.nix` | 移植：数据源改用 `noctalia.colors`，生成的 fcitx 主题目录沿用 `classicui.conf` 里固定的 `dms-plasma` 名字，详见 `MAINTENANCE.md`。 |
 | `keyboard-backlight-sync.nix` | 移植：同样改读 `noctalia.colors`，单元换名为 `noctalia-keyboard-backlight-sync`；仍是**系统级**单元，因为 sysfs 属性归 root，详见 `MAINTENANCE.md`。 |
 | `backup.nix` 的 DMS/Niri 快照自动恢复 | 未移植，见下方缺口。 |
-| `security.pam.services.dankshell` 与 Howdy 联动 | 不需要。Noctalia 走 PAM 的 `login` 服务，理由见上。 |
+| `security.pam.services.dankshell` 与 Howdy 联动 | 笔记本改用独立的 `noctalia-lock` PAM 服务，登录管理器仍使用 `login`；详见 `MAINTENANCE.md`。 |
 | `services.displayManager.dux-greeter` 与用户的 `dms-greeter` 组 | 保留：它是这台 VM 上唯一能用的登录器，原因见缺口与 `MAINTENANCE.md`。 |
 | `system.nix` 的 gpu-screen-recorder polkit 规则 | 在本层复制一份（内容与 DMS 层一致）。每个主机只加载一个桌面实现，两份规则不会同时生效；放在本层可以让规则随桌面一起消失。 |
 

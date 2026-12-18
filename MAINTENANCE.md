@@ -10,6 +10,15 @@
 
 ## 主机配置例外
 
+### 笔记本 Noctalia 锁屏使用 Howdy
+
+- **位置：** `hosts/mooling-laptop/desktop/noctalia/howdy.nix`，由笔记本的 Noctalia 桌面入口导入。
+- **原因：** greetd 的 PAM 认证经 `login` 传入口令以解锁 oo7 keyring，人脸认证不能提供口令。Noctalia 5.8.0 的锁屏默认也使用 `login`，因此不能直接在那里启用 Howdy。上游从 5.6.0 起支持在构建时选择独立 PAM 服务，并允许用 `NOCTALIA_PAM_HELPER_PATH` 指定同版本 helper，见 [打包说明](https://github.com/noctalia-dev/noctalia/blob/v5.8.0/PACKAGING.md) 与 [5.8.0 FAQ](https://docs.noctalia.dev/noctalia/v5.8.0/getting-started/faq/)。
+- **实现：** 声明 `noctalia-lock` PAM 服务，依次使用 `sufficient` 的 Howdy、`sufficient` 的系统密码以及拒绝规则，认证阶段不启用 `nullok`。仅编译当前 Noctalia 包的同一份源码里的 PAM helper，将服务名设为 `noctalia-lock`，并仅向 Noctalia 用户服务设置 helper 路径；Shell 本体仍使用 nixpkgs 缓存。原有 `login`、`greetd` 与 oo7 配置不变。`allow_empty_password = true` 已在共享配置声明，锁屏空回车才开始识别；不支持自动扫描，识别失败后可输入密码再次提交。运行时 `settings.toml` 优先级更高，若覆盖了该选项需自行调整。
+- **边界：** 人脸认证不能提供 keyring 口令；正常登录时仍须输入密码。锁屏人脸解锁只恢复当前会话，不保证解锁用户后来手动锁定的 keyring。两个认证方法均需在目标机器上实测，构建通过不能证明摄像头、识别或真实密码回退正常。helper 只构建上游的单个目标，不运行需要完整 Shell 构建的测试；Shell 与 helper 使用协议版本校验。
+- **移除条件：** 不再需要锁屏人脸识别，或 Noctalia 提供无需单独编译 helper 的独立服务配置时，重新评估该模块。恢复默认前确认 `login` 上的 Howdy 仍关闭，并验证密码锁屏和登录时 keyring 解锁。
+- **复查命令：** `systemctl --user cat noctalia.service` 应包含 `NOCTALIA_PAM_HELPER_PATH`；`cat /etc/pam.d/noctalia-lock` 应先列 Howdy，再列 `pam_unix`；`cat /etc/pam.d/login /etc/pam.d/greetd` 应保留 oo7 登录链且不启用 Howdy。重建并重新加载用户服务后，分别实测空回车人脸识别、遮住摄像头后的密码回退，以及重新登录后 keyring 解锁；若锁屏无法解锁，使用保留的 `tty2` 逃生通道。
+
 ### 笔记本的 Steam 数据迁移到独立分区
 
 - **位置：** `hosts/mooling-laptop/steam-storage.nix`。Steam 主目录位于 `/data/Games/SteamClient`，`~/.steam` 与 Millennium 配置和插件目录位于 `/data/Games/SteamState`，Home Manager 在原位置维护兼容链接。
