@@ -8,6 +8,16 @@
 - 任何 fork 只要用于替代原本由 Nixpkgs、其他 flake 或上游仓库提供的包，就必须在本文档记录；fork 可以属于任意个人或组织，并不限定为本人的仓库。
 - 长期维护的独立配置或包源不因其所有者而自动列入；只有存在明确的上游回归、移除或重新启用条件时才需要记录。
 
+## 主机配置例外
+
+### 笔记本的 Steam 数据迁移到独立分区
+
+- **位置：** `hosts/mooling-laptop/steam-storage.nix`。Steam 主目录位于 `/data/Games/SteamClient`，`~/.steam` 与 Millennium 配置和插件目录位于 `/data/Games/SteamState`，Home Manager 在原位置维护兼容链接。
+- **原因与处理：** 根分区空间有限。为避免 `/data` 未挂载或链接被替换时 Steam 在根分区重建目录，本机的 Steam 启动包装器检查 `/data` 的文件系统 UUID 和四个链接；Home Manager 激活也在接管链接前检查目标和现有路径。包装器保留 Steam 的 `override` 与 `steam-run` 接口，继续使用 `steamWithMillennium`。游戏自行写入的其他用户目录和 Nix store 中的软件闭包不受此迁移管理。
+- **迁移前副本：** `/data/Games/SteamMigrationBackup-20261218` 保存原有四个目录，迁移时已做逐文件校验。此副本不随配置自动删除，可在确认客户端、主题、插件及游戏数据后自行处理。
+- **移除条件：** 不再需要把 Steam 数据放在独立分区时，先退出 Steam 并备份数据，恢复四个原路径，再移除主机模块和导入。若改用其他分区或目录，应先迁移数据、调整模块中的目标路径及主机的 `/data` 配置，再验证链接和启动保护。
+- **复查命令：** `findmnt /data`、`readlink -f ~/.local/share/Steam ~/.steam ~/.config/millennium ~/.local/share/millennium`；重建后启动 Steam，检查 `~/.local/share/Steam/logs/console-linux.txt` 中 Millennium 的启动记录，确认主题、插件与实际游戏。Steam 官方游戏库迁移说明见 [Steam Support](https://help.steampowered.com/en/faqs/view/4BD4-4528-6B2E-8327)。
+
 ## 上游包源替换
 
 ### Clash Verge Rev 缺少 AWS-LC 构建依赖

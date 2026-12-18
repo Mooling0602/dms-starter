@@ -32,6 +32,7 @@ in
     # ./nix-builder.nix
     ./clash-verge-fix.nix
     ./smartd.nix
+    ./steam-storage.nix
     ../../modules/optional/howdy.nix
     ../../modules/optional/obs.nix
     ../../modules/optional/gaming.nix
