@@ -651,6 +651,15 @@
 - **移除条件：** 上游 Nix 包不再默认固定 X11，并且原有会话检测能正常选择原生 Wayland 时，删除这两处环境变量。
 - **复查方法：** 应用配置并重新登录后，`systemctl --user show-environment` 应包含 `CODEX_OZONE_PLATFORM=auto`；完全退出并重新启动 ChatGPT，确认主进程参数包含 `--ozone-platform=wayland`，并检查输入法与窗口缩放。用户自行指定的命令行或 flags 文件仍可覆盖自动选择。
 
+### ChatGPT Community 的 Linux 电脑操控
+
+- **位置：** `modules/core.nix` 的 `programs.codexDesktopLinux.computerUseUi.enable = true`。
+- **原因与处理：** OpenAI 官方 Linux 版的电脑操控目前只覆盖内置浏览器和 Chrome。`codex-desktop` 的 `computer-use-linux` 功能另外提供桌面操控界面和原生 MCP 后端，通过 AT-SPI、截图以及 `uinput`、XDG RemoteDesktop Portal 或 `ydotool` 输入来操作其他 Linux 应用。版本已支持当前使用的 Umbriel，并可用 `grim` 截图。模块选项会选择带有该功能的社区包变体，不会启用远程手机控制或远程控制服务。
+- **权限边界：** `modules/system/users.nix` 已开启 `hardware.uinput.enable` 并把日常用户加入 `input` 与 `uinput` 组，因此不重复添加系统配置。Umbriel 会话仍可能通过 XDG RemoteDesktop Portal 要求逐次或持久授权；不要为了绕过确认而放宽设备权限。
+- **上游：** [ChatGPT Community for Linux](https://github.com/ilysenko/codex-desktop-linux)、[Linux Computer Use 文档](https://github.com/ilysenko/codex-desktop-linux/blob/main/docs/linux-computer-use.md) 与固定版本的 [Home Manager 模块](https://github.com/ilysenko/codex-desktop-linux/blob/2538651b689f45278f197689c33cf200b221b004/nix/home-manager-module.nix)。
+- **移除条件：** OpenAI 官方 Linux 版已经提供等价的原生桌面操控，并且本机不再需要社区后端时，删除该选项和本节。
+- **复查方法：** 应用配置并完全退出、重新启动 ChatGPT 后，在设置中打开电脑操控，确认出现原生应用访问项并能完成一次可撤销的测试操作，例如新建并删除临时文本。若入口未出现或无法输入，先检查应用日志和门户授权；不要以浏览器操作正常代替原生桌面验证。
+
 ### WPS 的输入法与 X11 字体 DPI
 
 - **位置：** 输入法在 `modules/home/mooling/packages.nix` 对 `wpsoffice-cn` 的 `overrideAttrs`（用 `makeWrapper` 给 `$out/bin/{et,wpp,wps,wpspdf}` 各包一层 wrapper，只导出 `QT_IM_MODULE`）；缩放走 `Xft.dpi`，值在 `modules/home/defaults/theme.nix` 由 `my.displayScale` 推导（1.5 得到 144），加载动作在 `modules/desktop/noctalia/compositor/niri/niri-config.kdl` 的 `spawn-at-startup` 里，`niri.nix` 用 `@XRDB@` 占位符替换出 xrdb 的路径。`my.displayScale` 选项定义在 `modules/system/config.nix`，逐机声明在 `hosts/<host>/default.nix`，经 `modules/core.nix` 的 `home-manager.extraSpecialArgs` 传入 Home Manager。

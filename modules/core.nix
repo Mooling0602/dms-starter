@@ -29,11 +29,13 @@
       inputs.codex-desktop.homeManagerModules.default
     ];
 
-    # api-key-model-visibility lists models from API key providers
-    # in the model picker (see model_providers in ~/.codex/config.toml).
+    # api-key-model-visibility was retired upstream (desktop builds 26.1215+
+    # natively show API-key provider models in the picker). Third-party
+    # providers are configured via ~/.codex/config.toml + ~/.codex/models.json
+    # (model_catalog_json); see DeepSeek's official Codex integration guide.
     programs.codexDesktopLinux = {
       enable = true;
-      linuxFeatures = [ "api-key-model-visibility" ];
+      computerUseUi.enable = true;
     };
 
     # Override the package's X11 default for both terminal and app-menu launches.
