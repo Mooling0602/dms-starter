@@ -83,6 +83,10 @@ in
 
   networking.hostName = config.my.hostname;
 
+  # Enable Wake-on-LAN (magic packet) on the Realtek wired NIC. NixOS turns
+  # this into a systemd .link unit, which udev applies when the link comes up.
+  networking.interfaces.enp3s0.wakeOnLan.enable = true;
+
   services.howdy.settings.video.device_path =
     "/dev/v4l/by-id/usb-Sonix_Technology_Co.__Ltd._BisonCam_NB_Pro-video-index0";
 
