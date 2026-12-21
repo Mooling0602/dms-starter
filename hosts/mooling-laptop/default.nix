@@ -87,6 +87,17 @@ in
   # this into a systemd .link unit, which udev applies when the link comes up.
   networking.interfaces.enp3s0.wakeOnLan.enable = true;
 
+  # NetworkManager applies Wake-on-LAN as well: 64 is the magic-packet flag.
+  # The auto-created wired profile uses "default", so it picks up this global
+  # value on every connection activation.
+  networking.networkmanager.connectionConfig."ethernet.wake-on-lan" = 64;
+
+  # Re-arm WoL before shutdown and suspend, so a link reset during runtime
+  # cannot leave the NIC unarmed when the OS hands the hardware over.
+  powerManagement.powerDownCommands = ''
+    ${pkgs.ethtool}/bin/ethtool -s enp3s0 wol g || true
+  '';
+
   services.howdy.settings.video.device_path =
     "/dev/v4l/by-id/usb-Sonix_Technology_Co.__Ltd._BisonCam_NB_Pro-video-index0";
 
