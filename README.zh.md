@@ -1,0 +1,155 @@
+# NixOS Configuration: dms-starter
+
+简体中文 | [English](README.md)
+
+一份可组合的 NixOS Flake 配置模板，支持多用户、多主机、可选择的桌面层和可组合的可选模块。
+
+## 支持的桌面层
+
+- [DankMaterialShell](https://danklinux.com/) 加 Niri 已完成并持续维护。
+- [Noctalia](https://noctalia.dev/) v5 支持 Umbriel 和 Niri 合成器，当前两个主机都选择该层。
+- [KDE Plasma](https://wiki.nixos.cn/wiki/KDE) 仍在开发中。
+
+## 主机身份与选择
+
+`flake.nix` 通过枚举 `hosts/` 下的目录发现主机，不包含具体用户名或主机名。每台主机声明自己的身份和静态模块选择：
+
+```nix
+# hosts/<hostname>/default.nix
+{ config, hostname, lib, ... }:
+
+let
+  desktop = "noctalia";
+  noDisplay = false;
+  desktopModules = import ../../modules/desktop/implementations.nix;
+  hostDesktop = ./desktop/${desktop}/default.nix;
+in
+{
+  my.username = "user";
+  my.hostname = hostname;
+  my.locale = "en_US.UTF-8";
+  my.noDisplay = noDisplay;
+  my.desktopLayer = lib.mkIf (!noDisplay) desktop;
+  my.displayScale = 1.0;
+
+  imports = [
+    /* 系统、Home 与主机模块 */
+  ] ++ lib.optionals (!noDisplay) [ desktopModules.${desktop} ]
+    ++ lib.optionals (!noDisplay && builtins.pathExists hostDesktop) [ hostDesktop ];
+
+  networking.hostName = config.my.hostname;
+}
+```
+
+`imports` 的求值早于 `config`，因此模块路径使用静态 `let` 绑定。桌面实现在 `modules/desktop/implementations.nix` 注册；主机桌面扩展仅在其 `default.nix` 存在时加载。无显示模式下两者均不加载。层边界和选项规则见 [ARCHITECTURE.zh.md](ARCHITECTURE.zh.md)。
+
+Flake 输入声明位于 `inputs.nix`，由 `flake.nix` 导入。应用层拥有的输入（包括类别专属软件源与 overlay）以及桌面层专属输入，放在所有者旁的 `input.nix` 片段中，例如 `apps/<name>/input.nix` 或 `modules/desktop/<name>/input.nix`；`inputs.nix` 显式合并这些片段。共享基础设施、共享合成器软件源与通用软件源保留在 `inputs.nix`。主要目录：
+
+- `hosts/<hostname>/`：机器相关的硬件、身份和模块选择。
+- `definition/`：顶层定义层，选项校验位于 `definition/tests/`。
+- `modules/system/`：系统级模块。
+- `modules/home/`：桌面无关的 Home Manager 集成、共享默认值和个人模块。
+- `modules/desktop/<name>/`：桌面、合成器和登录管理器层，以及按需存在的桌面目录内 `input.nix` 片段。
+- `modules/optional/`：由导入方决定作用范围的可选功能模块。
+- `apps/`：应用打包和配置，包括应用目录内的 `input.nix` 片段。
+- `assets/`：共享与个人资源。
+- `scripts/`：运维和可选模块脚本。
+- `overlays/`：Nixpkgs overlay。
+- `patches/`：源码补丁。
+- `user_profiles/`：运行时配置快照。
+- `tests/`：针对组装后的配置和跨层行为的离线求值检查。
+
+## 桌面层
+
+桌面层拥有自己的合成器和登录管理器子层。选中的桌面实现会断言 `my.desktopLayer` 与所在目录一致，并设置 `provide.my.desktopImplementationLoaded`。
+
+桌面专属的 Home Manager 模块由当前桌面层通过 `home-manager.sharedModules` 挂载。桌面无关的模块放在 Home 层。这样可以避免切换桌面后残留其他桌面的服务和激活步骤。
+
+### Noctalia
+
+`modules/desktop/noctalia/` 支持：
+
+- `my.compositor`：`umbriel`（默认）或 `niri`。
+- `my.loginManager`：`noctalia-greeter`（默认）或 `dux-greeter`。
+
+使用 Noctalia 的主机设置 `desktop = "noctalia"`，并把硬件相关覆盖放在 `hosts/<host>/desktop/noctalia/`。同时声明两个 `my.solarLocation` 坐标后，主题会按日出日落切换；未声明时默认深色。Noctalia 运行时设置可以覆盖声明的默认值。
+
+### DankMaterialShell 加 Niri
+
+DMS 和 Niri 的运行时文件由应用自己管理。Home Manager 不挂载 `~/.config/niri/config.kdl` 或 DMS 的 Niri 配置片段。DMS 以 systemd 用户服务运行。
+
+## 部署新机器
+
+在 `hosts/<hostname>/` 下添加 `default.nix` 和该机器的硬件配置，并在主机配置中声明用户名、桌面选择、引导器及其他设备专属设置。`flake.nix` 会自动发现主机目录。
+
+## 日常使用
+
+```fish
+cd ~/nixos-config
+nixos-rebuild-nom switch --flake ~/nixos-config#mooling-laptop
+```
+
+`nixos-rebuild-nom` 通过 `nom` 显示构建进度，并保留原始命令的退出状态。
+
+## 垃圾清理
+
+```bash
+sudo nix profile wipe-history --older-than 7d --profile /nix/var/nix/profiles/system
+sudo nix-collect-garbage --delete-old
+nix-collect-garbage --delete-old
+sudo nix-store --optimise
+```
+
+配置启用了自动 store 优化、每周垃圾清理和 systemd-boot 启动项数量限制。查看当前状态：
+
+```bash
+nix profile history --profile /nix/var/nix/profiles/system
+sudo bootctl list
+df -h / /boot
+du -sh /nix/store
+```
+
+## 配置边界
+
+- DMS 和 Niri 的运行时配置不由 Home Manager 挂载。
+- Noctalia 的 Niri 主配置是声明式的，另留可写的 `custom.kdl` 覆盖文件。
+- `user_profiles/<username>/desktop-config/` 下的 DMS/Niri 快照用于备份和审查。重构已移除自动恢复。
+- NvChad Lua 配置来自 `github:Mooling0602/NvCfg`，本仓库只保留包装和运行时依赖。
+- 终端程序和通用偏好位于 `modules/home/defaults/terminal.nix`，桌面专属主题文件位于各桌面层。
+
+## 人脸认证
+
+可以为 PAM 服务启用 [Howdy](https://github.com/boltgolt/howdy)。Noctalia 锁屏服务可以使用人脸认证，登录管理器继续使用密码认证，以便解锁 `oo7` keyring。此功能需要摄像头，普通 RGB 摄像头无法提供可靠的活体检测。
+
+```fish
+sudo howdy add mooling
+sudo howdy list
+sudo howdy remove mooling
+```
+
+## 运行时配置快照
+
+```fish
+./scripts/backup.sh snapshot mooling
+./scripts/backup.sh apply mooling
+./scripts/backup.sh apply --force mooling
+
+./scripts/backup.sh niri-custom-snapshot mooling
+./scripts/backup.sh niri-custom-apply mooling
+```
+
+`snapshot.sh` 更新仓库中的快照。`apply.sh` 在已有 DMS/Niri 配置时要求确认，`--force` 可跳过确认。DMS 快照位于 `user_profiles/<username>/desktop-config/`，Noctalia 可编辑的 Niri 覆盖位于 `user_profiles/<username>/niri-noctalia/`。
+
+## 文档
+
+- [AGENTS.md](AGENTS.md)：编码代理规则。
+- [CONTEXT.md](CONTEXT.md)：当前项目事实和设计决策。
+- [ARCHITECTURE.zh.md](ARCHITECTURE.zh.md)：目标架构和选项规则。
+- [MAINTENANCE.zh.md](MAINTENANCE.zh.md)：临时补丁、上游规避方案和移除条件。
+
+## 参考
+
+- [DankMaterialShell 文档](https://danklinux.com/docs/)
+- [Niri 文档](https://github.com/YaLTeR/niri)
+- [Noctalia 文档](https://docs.noctalia.dev/)
+- [NixOS Wiki](https://nixos.wiki/)

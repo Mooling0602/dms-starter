@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 #
-# 求值检查：打印某台主机的 system.build.toplevel 派生路径。
-# 只做求值（nix eval），不构建、不切换系统。
+# Evaluation check: print the system.build.toplevel derivation path for a host.
+# Evaluation only (nix eval), without building or switching the system.
 #
-# 用法：
+# Usage:
 #   ./eval-check.sh [hostname]
 #
-#   hostname   hosts/ 下的主机目录名；省略时为 mooling-laptop。
+#   hostname   Host directory name under hosts/; defaults to mooling-laptop.
 #
-# stdout 只有派生路径，可直接管道使用；提示与错误一律走 stderr。
+# stdout contains only the derivation path, ready for pipelines; prompts and
+# errors go to stderr.
 
 set -euo pipefail
 
@@ -18,13 +19,13 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$REPO_ROOT"
 
 die() {
-  echo "错误：$*" >&2
+  echo "Error: $*" >&2
   exit 1
 }
 
-# 与 flake.nix 的枚举口径一致：hosts/<name>/ 是目录且其中含 default.nix。
-# 仅存在目录但没有 default.nix 时 flake 不会生成该主机的 nixosConfiguration，
-# 这里也就不能把它当成有效主机。
+# Match flake.nix's enumeration rule: hosts/<name>/ must be a directory
+# containing default.nix. Without default.nix, the flake produces no
+# nixosConfiguration for that host, so it is not valid here either.
 available_hosts() {
   local d
   for d in hosts/*/; do
@@ -33,28 +34,29 @@ available_hosts() {
   done
 }
 
-[ "$#" -le 1 ] || die "参数过多：$*（用法：$(basename "$0") [hostname]）"
+[ "$#" -le 1 ] || die "Too many arguments: $* (usage: $(basename "$0") [hostname])"
 
-[ -d hosts ] || die "仓库根目录下缺少 hosts/，无法枚举主机。"
+[ -d hosts ] || die "Missing hosts/ in the repository root; cannot enumerate hosts."
 
-# 显式传入空串（例如引用了未定义变量）视为错误，而不是回退到默认主机：
-# 否则会在检查了另一台主机的配置后静默成功，误导使用者。
+# Treat an explicitly passed empty string, such as one from an undefined
+# variable, as an error instead of falling back to the default host: otherwise
+# the check could silently succeed after validating another host's configuration.
 if [ "$#" -eq 0 ]; then
   HOST="$DEFAULT_HOST"
 else
   HOST="$1"
-  [ -n "$HOST" ] || die "主机名不能为空（用法：$(basename "$0") [hostname]）。"
+  [ -n "$HOST" ] || die "Hostname must not be empty (usage: $(basename "$0") [hostname])."
 fi
 
 if [ ! -f "hosts/$HOST/default.nix" ]; then
-  die "主机 '${HOST}' 不存在（缺少 hosts/${HOST}/default.nix）。可用主机：$(
+  die "Host '${HOST}' does not exist (missing hosts/${HOST}/default.nix). Available hosts: $(
     available_hosts | tr '\n' ' '
   )"
 fi
 
-command -v nix >/dev/null 2>&1 || die "找不到 nix 命令。"
+command -v nix >/dev/null 2>&1 || die "nix command not found."
 
-# --raw 不加尾换行，这里补一个：输出落到终端或按行消费时更自然，
-# 需要精确字节时仍可用 $(...) 去掉。
+# --raw omits the trailing newline, so add one here for natural terminal output
+# and line-oriented consumers; $(...) still strips it when exact bytes are needed.
 nix eval --raw ".#nixosConfigurations.${HOST}.config.system.build.toplevel.drvPath"
 echo

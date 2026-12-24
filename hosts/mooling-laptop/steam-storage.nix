@@ -1,5 +1,9 @@
 { config, lib, pkgs, ... }:
 
+# Host-specific storage wrapper around the Steam package selected by
+# modules/optional/gaming.nix. The mkForce below intentionally replaces that
+# package with a wrapper that verifies /data before Steam starts.
+
 let
   steamRoot = "/data/Games/SteamClient";
   stateRoot = "/data/Games/SteamState";

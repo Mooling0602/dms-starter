@@ -1,6 +1,7 @@
-{ pkgs, ... }:
+{ locale, pkgs, ... }:
 
-# Home-manager module, can be imported in user space.
+# Home-manager module for screen region recording,
+# can be imported in user space (home or user layer).
 
 {
   home.packages = with pkgs; [
@@ -18,9 +19,9 @@
   ];
 
   # Region-recording toggle script (gpu-screen-recorder + slurp).
-  # Invoked from the Mod+Alt+G binding of the active desktop: dms-with-niri keeps
-  # it in the runtime ~/.config/niri/config.kdl (see key design decision 1 in
-  # AGENTS.md), the Noctalia niri compositor declares it in
+  # Invoked from the Mod+Alt+G binding of the active desktop: DMS keeps
+  # it in the runtime ~/.config/niri/config.kdl (see the DMS with Niri section in
+  # CONTEXT.md), the Noctalia niri compositor declares it in
   # modules/desktop/noctalia/compositor/niri/niri-config.kdl.
   # The first press selects a region with slurp and starts recording, the next
   # sends SIGINT to stop and flush the file.
@@ -30,13 +31,23 @@
       # Region recording toggle: Mod+Alt+G
       set -euo pipefail
       PIDFILE="/run/user/$UID/region-record.pid"
-      DIR="$HOME/Videos/ScreenrnRecords"
+      DIR="$HOME/Videos/ScreenRecords"
       mkdir -p "$DIR"
+      locale=${pkgs.lib.escapeShellArg locale}
+      if [[ "$locale" == zh_CN* ]]; then
+          title="选区录屏"
+          started="开始录制"
+          stopped="已停止并保存到"
+      else
+          title="Region recording"
+          started="Recording"
+          stopped="Stopped and saved to"
+      fi
 
       if [[ -f "$PIDFILE" ]] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
           kill -INT "$(cat "$PIDFILE")" 2>/dev/null || true
           rm -f "$PIDFILE"
-          notify-send -t 1500 "选区录屏" "已停止并保存到 $DIR"
+          notify-send -t 1500 "$title" "$stopped $DIR"
           exit 0
       fi
       rm -f "$PIDFILE"
@@ -47,7 +58,7 @@
       REGION="$(printf '%s\n' "$GEOM" | awk -F'[, x+]+' '{print $3"x"$4"+"$1"+"$2}')"
 
       FILE="$DIR/region-$(date +%Y%m%d_%H%M%S).mkv"
-      notify-send -t 1500 "选区录屏" "开始录制 $GEOM"
+      notify-send -t 1500 "$title" "$started $GEOM"
       gpu-screen-recorder \
           -w region \
           -region "$REGION" \

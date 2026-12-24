@@ -1,6 +1,6 @@
-{ ... }:
+{ config, lib, ... }:
 
-# system module, can be imported in host/<hostname>
+# System module for face recognition, should be imported in host/<hostname>
 
 {
   services.howdy = {
@@ -16,7 +16,7 @@
 
   # greetd delegates authentication to the login PAM stack. Face authentication
   # cannot provide the password needed to unlock GNOME Keyring.
-  security.pam.services.greetd.howdy.enable = false;
+  security.pam.services.greetd.howdy.enable = lib.mkIf (!config.my.noDisplay) false;
   security.pam.services.login.howdy.enable = false;
 
   # polkit-1 is unhappy with howdy fails

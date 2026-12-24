@@ -1,6 +1,6 @@
 { ... }:
 
-# Home-manager module, has been imported by default.
+# Home-manager module for xdg protocols declaration, has been imported by default.
 #
 # NixOS does not run xdg-user-dirs-update for a session: the package ships the
 # autostart entry that does it, but nothing installs or launches that here, so a

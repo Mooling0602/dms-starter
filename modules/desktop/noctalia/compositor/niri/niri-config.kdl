@@ -355,15 +355,21 @@ debug {
     honor-xdg-activation-with-invalid-serial
 }
 
-// Host specific settings (outputs, extra binds, environment). The layer writes
-// an empty default; hosts/<host>/desktop/noctalia overrides it.
+// Output blocks generated from the host's provide.my.displayBindings. Niri
+// uses the first matching output block, so this include must precede host.kdl
+// and custom.kdl.
+include "outputs.kdl"
+
+// Host specific settings. The layer writes an empty default;
+// hosts/<host>/desktop/noctalia overrides it.
 include "host.kdl"
 
 // Machine local overrides, written by hand and deliberately not managed by Home
 // Manager (a managed file would be a read-only store symlink). Home Manager
 // only seeds it when it is missing, so edits survive rebuilds. Included last,
-// which is what makes it win over the two files above. Missing is fine, but a
-// file that exists and fails to parse is not: niri keeps the old config on a
+// which is what makes non-output settings win over the files above. Missing is
+// fine, but a file that exists and fails to parse is not: niri keeps the old
+// config on a
 // failed reload, yet the next login falls back to the stock default config and
 // drops every setting from this repo.
 include "custom.kdl" optional=true

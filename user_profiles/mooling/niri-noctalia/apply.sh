@@ -79,9 +79,9 @@ fi
 #
 # The snapshot is checked in a scratch directory mirroring the config directory,
 # because a relative include resolves against the directory of the config file
-# niri is handed. Files are copied with -L: config.kdl and host.kdl are Home
-# Manager symlinks into the store, and copying the links would validate the
-# wrong paths.
+# niri is handed. Files are copied with -L: the generated config, output policy,
+# host settings, and palette are Home Manager symlinks into the store, and
+# copying the links would validate the wrong paths.
 stage_dir="$(mktemp -d)"
 trap 'rm -rf -- "$stage_dir"' EXIT
 

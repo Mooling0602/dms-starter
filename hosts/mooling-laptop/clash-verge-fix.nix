@@ -1,8 +1,9 @@
-{ pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 {
+  # Only define the routing bypass when Clash Verge is enabled.
   # Bypass Mihomo TUN for local subnet and SSDP multicast (required for UPnP)
-  systemd.services.clash-verge-upnp-bypass = {
+  systemd.services.clash-verge-upnp-bypass = lib.mkIf config.programs.clash-verge.enable {
     description = "Add routing rules to bypass Mihomo TUN for UPnP/SSDP";
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];

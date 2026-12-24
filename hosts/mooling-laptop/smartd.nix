@@ -1,4 +1,4 @@
-{ ... }:
+{ config, ... }:
 
 {
   # Host specific: smartd needs real SMART capable disks, so virtual machines
@@ -8,7 +8,8 @@
     autodetect = true;
     notifications = {
       systembus-notify.enable = true;
-      x11.enable = false;
+      # Follow the desktop session rather than the host policy or greeter.
+      x11.enable = !config.my.noDisplay && config.provide.my.compositorDisplayProtocol == "x11";
     };
     # -a          monitor health, attributes, and the error/self-test logs
     # -s ...      short self-test daily at 02:xx; extended test on Sunday 04:xx

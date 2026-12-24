@@ -1,6 +1,6 @@
 { pkgs, ... }:
 
-# Home-manager module, should be imported in user space
+# Home-manager module, should be imported in user space (home or user layer)
 # Not needed under KDE Plasma, which integrates KDE Connect already.
 
 {

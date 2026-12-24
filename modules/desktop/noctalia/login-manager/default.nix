@@ -15,7 +15,8 @@ let
   xkb = config.services.xserver.xkb;
 in
 {
-  config = lib.mkIf (config.my.noctalia.loginManager == "noctalia-greeter") {
+  config = lib.mkIf (config.my.loginManager == "noctalia-greeter") {
+    provide.my.loginManagerDisplayProtocol = "wayland";
     services.displayManager.noctalia-greeter = {
       enable = true;
 
@@ -29,7 +30,7 @@ in
       extraArgs = [
         "--"
         "--session"
-        (if config.my.noctalia.compositor == "umbriel" then "Umbriel" else "niri")
+        (if config.my.compositor == "umbriel" then "Umbriel" else "niri")
       ];
 
       # Match the pointer and keyboard of the desktop session.

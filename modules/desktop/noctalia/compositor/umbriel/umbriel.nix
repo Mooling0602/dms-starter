@@ -1,4 +1,4 @@
-{ umbrielConfigFile, ... }:
+{ umbrielConfigFile, umbrielOutputFile, ... }:
 
 # Home Manager module for the Noctalia Umbriel compositor.
 #
@@ -13,9 +13,10 @@
 {
   xdg.configFile = {
     "umbriel/config.toml".source = umbrielConfigFile;
+    "umbriel/outputs.toml".source = umbrielOutputFile;
 
-    # Included by config.toml at its end, so hosts/<host>/desktop/<name>/ can
-    # override the shared defaults. Hosts override `source` with lib.mkForce.
+    # Included after outputs.toml, so hosts/<host>/desktop/<name>/ can add
+    # machine-specific settings. Hosts override `source` with lib.mkForce.
     "umbriel/host.toml".source = ./umbriel-host-default.toml;
   };
 }

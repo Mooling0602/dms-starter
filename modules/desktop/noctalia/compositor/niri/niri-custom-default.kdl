@@ -1,11 +1,11 @@
 // Machine local overrides for the Noctalia niri session.
 //
-// config.kdl includes this file last, so anything written here wins over the
-// shared defaults, the palette rendered by Noctalia and host.kdl. Home Manager
+// config.kdl includes this file last, so later values normally win over the
+// shared defaults, the palette, generated outputs, and host.kdl. Sections that
+// select the first matching block are exceptions described below. Home Manager
 // creates this file only when it is missing and no older override exists, and
 // never rewrites it, so your edits survive rebuilds. Keep it out of
-// xdg.configFile: a managed file would
-// be a read-only store symlink.
+// xdg.configFile: a managed file would be a read-only store symlink.
 //
 // The `nirimod` command in this session opens this file by default, so the
 // graphical window rule editor writes here instead of the read-only config.kdl.
@@ -26,8 +26,8 @@
 // Two traps worth knowing:
 //   * output and workspace blocks are appended, and niri uses the FIRST block
 //     matching an output, so a second block for the same output here is
-//     ignored, not merged. Edit
-//     hosts/<host>/desktop/noctalia/niri-host.kdl instead.
+//     ignored, not merged. Declared monitor outputs are generated from the
+//     host's provide.my.displayBindings, so change that declaration instead.
 //   * input { keyboard { xkb { ... } } }, touchpad, mouse, trackpoint and
 //     trackball are replaced whole. Writing a partial touchpad block drops the
 //     settings you left out.

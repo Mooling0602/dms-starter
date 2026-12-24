@@ -1,0 +1,152 @@
+# Evaluate without switching a system:
+# nix eval --offline --impure --json --expr 'import ./tests/architecture-eval.nix { flake = builtins.getFlake ("path:" + toString ./.); }'
+{ flake }:
+
+let
+  lib = flake.inputs.nixpkgs.lib;
+  base = flake.nixosConfigurations.vmware;
+  multi = base.extendModules {
+    modules = [ { my.userlist = [ "mooling" "guest" ]; } ];
+  };
+  multiWithGuestDevices = multi.extendModules {
+    modules = [ { users.users.guest.extraGroups = [ "input" "uinput" ]; } ];
+  };
+  multiWithAdditionalAdmin = multi.extendModules {
+    modules = [ { my.admins = [ "mooling" "guest" ]; } ];
+  };
+  multiWithAdditionalInputAccess = multi.extendModules {
+    modules = [ { my.inputAccessUsers = [ "mooling" "guest" ]; } ];
+  };
+  adminMissingOwner = multi.extendModules {
+    modules = [ { my.admins = [ "guest" ]; } ];
+  };
+  adminUnknownUser = multi.extendModules {
+    modules = [ { my.admins = [ "mooling" "unknown" ]; } ];
+  };
+  inputAccessMissingOwner = multi.extendModules {
+    modules = [ { my.inputAccessUsers = [ "guest" ]; } ];
+  };
+  inputAccessUnknownUser = multi.extendModules {
+    modules = [ { my.inputAccessUsers = [ "mooling" "unknown" ]; } ];
+  };
+  missingOwner = base.extendModules {
+    modules = [ { my.userlist = [ "guest" ]; } ];
+  };
+  rootUser = base.extendModules {
+    modules = [ { my.userlist = [ "mooling" "root" ]; } ];
+  };
+  english = base.extendModules {
+    modules = [ { my.locale = lib.mkForce "en_US.UTF-8"; } ];
+  };
+  explicitZone = base.extendModules {
+    modules = [ { my.timeZone = "Europe/London"; } ];
+  };
+  headless = lib.nixosSystem {
+    system = "x86_64-linux";
+    specialArgs = {
+      hostname = "headless";
+      inputs = flake.inputs;
+    };
+    modules = [
+      flake.inputs.home-manager.nixosModules.home-manager
+      ../modules/core.nix
+      ../definition/default.nix
+      ../modules/system/i18n.nix
+      ../modules/system/users.nix
+      ../modules/system/networking.nix
+      ../modules/system/packages.nix
+      ../modules/system/services.nix
+      ../modules/system/keyring.nix
+      ../apps/firefox.nix
+      {
+        my.hostname = "headless";
+        my.username = "mooling";
+        my.noDisplay = true;
+        system.stateVersion = "26.11";
+      }
+    ];
+  };
+  headlessUnevaluatedGraphics = headless.extendModules {
+    modules = [ {
+      my.desktopLayer = lib.mkForce (throw "headless desktopLayer was evaluated");
+      my.displayProtocol = lib.mkForce (throw "headless displayProtocol was evaluated");
+      my.compositor = lib.mkForce (throw "headless compositor was evaluated");
+      my.loginManager = lib.mkForce (throw "headless loginManager was evaluated");
+      provide.my.compositorCandidates = lib.mkForce (throw "headless compositorCandidates were evaluated");
+      provide.my.loginManagerCandidates = lib.mkForce (throw "headless loginManagerCandidates were evaluated");
+      provide.my.compositorDisplayProtocol = lib.mkForce (throw "headless compositor protocol was evaluated");
+      provide.my.loginManagerDisplayProtocol = lib.mkForce (throw "headless login manager protocol was evaluated");
+      provide.my.x11Monitor = lib.mkForce (throw "headless x11Monitor was evaluated");
+      provide.my.displayBindings = lib.mkForce (throw "headless displayBindings were evaluated");
+      my.displayScale = lib.mkForce (throw "headless displayScale was evaluated");
+    } ];
+  };
+  userAssertionMessage = "my.userlist must include my.username and must not include root.";
+  adminsAssertionMessage = "my.admins must include my.username, and every entry must belong to the managed user list.";
+  inputAccessAssertionMessage = "my.inputAccessUsers must include my.username, and every entry must belong to the managed user list.";
+  rejectedWith = message: system: builtins.any (a: !a.assertion && a.message == message) system.config.assertions;
+  rejected = rejectedWith userAssertionMessage;
+  graphicalDeviceGroups = [ "input" "video" "render" "uinput" ];
+in
+{
+  multi-user =
+    assert multi.config.users.users.guest.group == "users";
+    assert !(builtins.elem "wheel" multi.config.users.users.guest.extraGroups);
+    assert builtins.elem "wheel" multi.config.users.users.mooling.extraGroups;
+    assert builtins.all (group: builtins.elem group multi.config.users.users.mooling.extraGroups) graphicalDeviceGroups;
+    assert builtins.all (group: !(builtins.elem group multi.config.users.users.guest.extraGroups)) graphicalDeviceGroups;
+    assert builtins.elem "input" multiWithGuestDevices.config.users.users.guest.extraGroups;
+    assert builtins.elem "uinput" multiWithGuestDevices.config.users.users.guest.extraGroups;
+    assert !(builtins.elem "video" multiWithGuestDevices.config.users.users.guest.extraGroups);
+    assert multi.config.home-manager.users.guest.home.username == "guest";
+    assert multi.config.home-manager.users.mooling.home.username == "mooling";
+    assert multi.config.home-manager.users.mooling.programs.codexDesktopLinux.enable;
+    assert !(builtins.hasAttr "codexDesktopLinux" multi.config.home-manager.users.guest.programs);
+    assert multi.config.home-manager.users.mooling.programs.nvchad.enable;
+    assert !(builtins.hasAttr "nvchad" multi.config.home-manager.users.guest.programs);
+    assert builtins.any (package: lib.getName package == lib.getName multi.pkgs.kdePackages.dolphin) multi.config.home-manager.users.guest.home.packages;
+    true;
+  additional-admin =
+    assert builtins.elem "wheel" multiWithAdditionalAdmin.config.users.users.guest.extraGroups;
+    assert builtins.all (group: !(builtins.elem group multiWithAdditionalAdmin.config.users.users.guest.extraGroups)) graphicalDeviceGroups;
+    true;
+  additional-input-access =
+    assert builtins.elem "input" multiWithAdditionalInputAccess.config.users.users.guest.extraGroups;
+    assert builtins.elem "uinput" multiWithAdditionalInputAccess.config.users.users.guest.extraGroups;
+    assert !(builtins.elem "wheel" multiWithAdditionalInputAccess.config.users.users.guest.extraGroups);
+    assert !(builtins.elem "video" multiWithAdditionalInputAccess.config.users.users.guest.extraGroups);
+    assert !(builtins.elem "render" multiWithAdditionalInputAccess.config.users.users.guest.extraGroups);
+    true;
+  admin-validation =
+    assert rejectedWith adminsAssertionMessage adminMissingOwner;
+    assert rejectedWith adminsAssertionMessage adminUnknownUser;
+    true;
+  input-access-validation =
+    assert rejectedWith inputAccessAssertionMessage inputAccessMissingOwner;
+    assert rejectedWith inputAccessAssertionMessage inputAccessUnknownUser;
+    true;
+  missing-owner-rejected = assert rejected missingOwner; true;
+  root-user-rejected = assert rejected rootUser; true;
+  locale-time-zone =
+    assert base.config.time.timeZone == "Asia/Shanghai";
+    assert english.config.time.timeZone == headless.config.time.timeZone;
+    assert explicitZone.config.time.timeZone == "Europe/London";
+    true;
+  headless =
+    assert !headless.config.provide.my.desktopImplementationLoaded;
+    assert !headless.config.programs.firefox.enable;
+    assert !headless.config.programs.clash-verge.enable;
+    assert !headless.config.i18n.inputMethod.enable;
+    assert !headless.config.services.flatpak.enable;
+    assert !headless.config.services.pipewire.enable;
+    assert builtins.all (group: !(builtins.elem group headless.config.users.users.mooling.extraGroups)) graphicalDeviceGroups;
+    assert headless.config.home-manager.users.mooling.programs.nvchad.enable;
+    assert !(builtins.hasAttr "codexDesktopLinux" headless.config.home-manager.users.mooling.programs);
+    assert !headless.config.home-manager.users.mooling.programs.ghostty.enable;
+    true;
+  headless-graphics-lazy =
+    assert headlessUnevaluatedGraphics.config.home-manager.users.mooling.home.username == "mooling";
+    assert !headlessUnevaluatedGraphics.config.provide.my.desktopImplementationLoaded;
+    assert builtins.isList headlessUnevaluatedGraphics.config.warnings;
+    true;
+}

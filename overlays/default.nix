@@ -9,6 +9,7 @@
   (import ./qt6ct-kde.nix)
   (import ./xwayland-satellite.nix { inherit inputs; })
   (import ./python-fixes.nix)
+  (import ./plasma-workspace-xembed-sni-proxy.nix)
   (import ./custom-packages.nix { inherit inputs; })
   (import ./tuxedo-firebat.nix)
   (import ./v4l2loopback-no-depmod.nix)

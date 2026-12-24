@@ -1,0 +1,11 @@
+// Host-specific niri settings for the Noctalia desktop on mooling-laptop.
+//
+// Included by the shared config for settings that are specific to this host.
+// Output policy is generated from provide.my.displayBindings, so this file
+// must not declare a duplicate output block.
+
+// The system specialisation selects the rendering device. The internal panel
+// remains connected to Intel, so NVIDIA rendering requires cross-GPU copies.
+debug {
+    render-drm-device "@RENDER_DEVICE@"
+}

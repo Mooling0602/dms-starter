@@ -1,0 +1,22 @@
+--- a/xembed-sni-proxy/sniproxy.cpp
++++ b/xembed-sni-proxy/sniproxy.cpp
+@@ -13,6 +13,7 @@
+ #include <xcb/xcb_atom.h>
+ #include <xcb/xcb_event.h>
+ #include <xcb/xcb_icccm.h>
++#include <xcb/shape.h>
+
+ #include <QDBusPendingCallWatcher>
+ #include <QScreen>
+@@ -153,6 +154,11 @@
+
+ #ifndef VISUAL_DEBUG
+
++    // Some XWayland compositors ignore _NET_WM_WINDOW_OPACITY on override-redirect windows.
++    // Clip presentation while keeping the container mapped for XEmbed rendering and clicks.
++    xcb_shape_rectangles(
++        c, XCB_SHAPE_SO_SET, XCB_SHAPE_SK_BOUNDING, XCB_CLIP_ORDERING_UNSORTED, m_containerWid, 0, 0, 0, nullptr);
++
+     NETWinInfo wm(c, m_containerWid, screen->root, NET::Properties(), NET::Properties2());
+     wm.setOpacity(0);
+ #endif

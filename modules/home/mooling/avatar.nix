@@ -1,6 +1,6 @@
 { username, ... }:
 
-# Home-manager user space module, using by user mooling.
+# My firework avatar~
 
 {
   home.file.".face".source = ../../../assets/${username}/avatar.jpg;

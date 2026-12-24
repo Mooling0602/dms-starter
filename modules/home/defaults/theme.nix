@@ -1,11 +1,11 @@
 {
   config,
   pkgs,
-  displayScale,
+  x11DisplayScale,
   ...
 }:
 
-# Home-manager module, has been imported by default.
+# Home-manager module for global desktop theme settings, has been imported by default.
 
 {
   # Expose the cursor files in user icon directories visible to Steam Runtime.
@@ -16,13 +16,13 @@
     size = 24;
   };
 
-  # Xft.dpi is the font DPI X11 clients read, WPS among them, and it follows the
-  # host's compositor scale. It only reaches the X server through the
-  # spawn-at-startup hook in the niri config; nothing loads ~/.Xresources on its
-  # own under xwayland-satellite.
+  # Xft.dpi is the session-wide font DPI X11 clients read, WPS among them. It
+  # follows the selected X11 reference monitor binding when one is configured.
+  # It only reaches the X server through the spawn-at-startup hook in the niri
+  # config; nothing loads ~/.Xresources on its own under xwayland-satellite.
   xresources.properties = {
     "Xcursor.size" = config.home.pointerCursor.size;
-    "Xft.dpi" = builtins.floor (96 * displayScale);
+    "Xft.dpi" = builtins.floor (96 * x11DisplayScale);
   };
 
   dconf.settings = {

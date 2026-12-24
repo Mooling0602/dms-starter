@@ -1,18 +1,18 @@
-{ lib, pkgs, ... }:
+{ config, lib, pkgs, ... }:
+
+# Basic system packages you should use.
 
 {
-  programs.dconf.enable = true;
+  programs.dconf.enable = !config.my.noDisplay;
 
   nixpkgs.config = {
     allowUnfree = true;
   };
 
-  programs.firefox.enable = true; # Basic browser default used by many Linux distros
-
   # Exclude the GNOME file manager; KDE/Dolphin is used instead.
-  environment.gnome.excludePackages = with pkgs; [
+  environment.gnome.excludePackages = lib.optionals (!config.my.noDisplay) (with pkgs; [
     nautilus
-  ];
+  ]);
 
   environment.systemPackages = with pkgs; [
     bubblewrap
@@ -28,26 +28,21 @@
     gnumake
     gcc
     python3
-
-    clash-verge-rev
-
-    # Provide org.gnome.desktop.interface for GTK's GSettings lookup.
+  ] ++ lib.optionals (!config.my.noDisplay) (with pkgs; [
     gsettings-desktop-schemas
     glib
-
     accountsservice
-    mission-center
-  ];
+  ]);
 
   # Fix dolphin application menu
-  environment.etc."xdg/menus/applications.menu".source =
+  environment.etc."xdg/menus/applications.menu".source = lib.mkIf (!config.my.noDisplay)
     "${pkgs.kdePackages.plasma-workspace}/etc/xdg/menus/plasma-applications.menu";
 
 
   # Keep both schema sets: overriding this with only gsettings-desktop-schemas
   # hides org.gtk.Settings.FileChooser from GTK applications.
-  environment.sessionVariables.GSETTINGS_SCHEMA_DIR = lib.concatStringsSep ":" [
+  environment.sessionVariables.GSETTINGS_SCHEMA_DIR = lib.mkIf (!config.my.noDisplay) (lib.concatStringsSep ":" [
     "${pkgs.gtk3}/share/gsettings-schemas/${pkgs.gtk3.name}/glib-2.0/schemas"
     "${pkgs.gsettings-desktop-schemas}/share/gsettings-schemas/${pkgs.gsettings-desktop-schemas.name}/glib-2.0/schemas"
-  ];
+  ]);
 }

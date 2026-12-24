@@ -1,11 +1,19 @@
+{ noDisplay, ... }:
+
 let
   optionalImports = import ../../../utils/optional_import.nix;
 in
 {
-  imports = optionalImports [
+  imports = optionalImports [ ../../../apps/nvchad/default.nix ] ++ (if noDisplay then [ ] else optionalImports [
     ../../optional/screen-recorder.nix
     ../../optional/kde-connect.nix
-    ../../optional/xembed-sni-proxy.nix
-    ../../optional/wps-update-dialog.nix
-  ];
+    ../../../apps/codex-desktop/default.nix
+    ../../../apps/ely-office/default.nix
+    ../../../apps/wps-office.nix
+    ../../../apps/krecorder.nix
+    ../../../apps/element-desktop.nix
+    ../../../apps/google-chrome.nix
+    ../../../apps/qq/default.nix
+    ../../../apps/wechat.nix
+  ]);
 }

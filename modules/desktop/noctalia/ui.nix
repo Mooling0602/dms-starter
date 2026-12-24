@@ -13,7 +13,7 @@
 # XDG_DATA_DIRS, which includes /etc/profiles/per-user/<user>/share on NixOS.
 # Unlike DMS, Noctalia does not patch adw-gtk3 stylesheets in place, so the
 # writable copy under ~/.local/share/themes that
-# modules/desktop/dms-with-niri/ui.nix creates is not needed here.
+# modules/desktop/dms/ui.nix creates is not needed here.
 #
 # GTK glass: noctalia-glass-gtk3.css and noctalia-glass-gtk4.css give GTK
 # applications a translucent window background. The compositor's
@@ -100,8 +100,8 @@
     glass_home="${config.xdg.configHome}"
     for version in 3.0 4.0; do
       case "$version" in
-        3.0) glass_source=${./noctalia-glass-gtk3.css} ;;
-        4.0) glass_source=${./noctalia-glass-gtk4.css} ;;
+        3.0) glass_source=${../../../assets/noctalia/noctalia-glass-gtk3.css} ;;
+        4.0) glass_source=${../../../assets/noctalia/noctalia-glass-gtk4.css} ;;
       esac
       theme_dir="$glass_home/gtk-$version"
       $DRY_RUN_CMD ${pkgs.coreutils}/bin/mkdir -p "$theme_dir"

@@ -26,7 +26,7 @@
 //   * output and workspace blocks are appended, and niri uses the FIRST block
 //     matching an output, so a second block for the same output here is
 //     ignored, not merged. Edit
-//     hosts/<host>/desktop/noctalia/niri-host.kdl instead.
+//     hosts/mooling-laptop/desktop/noctalia/niri/host.kdl instead.
 //   * input { keyboard { xkb { ... } } }, touchpad, mouse, trackpoint and
 //     trackball are replaced whole. Writing a partial touchpad block drops the
 //     settings you left out.

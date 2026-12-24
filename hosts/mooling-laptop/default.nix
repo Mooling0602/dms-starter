@@ -1,12 +1,16 @@
-{ config, pkgs, hostname, ... }:
+{ config, lib, pkgs, hostname, ... }:
 
 let
-  # Desktop module in use, matching ./desktop/<desktop>/.
+  # Desktop implementation to load, with an optional host extension.
   # Must be a let binding: imports evaluate before config, so referring to
-  # config.my.desktop here would recurse infinitely.
-  # desktop = "dms-with-niri";
+  # config.my.desktopLayer here would recurse infinitely.
+  # desktop = "dms";
   # desktop = "kde-plasma";
   desktop = "noctalia";
+  noDisplay = false;
+  desktopModules = import ../../modules/desktop/implementations.nix;
+  hostDesktop = ./desktop/${desktop}/default.nix;
+  optionalImports = import ../../utils/optional_import.nix;
 in
 
 {
@@ -15,10 +19,25 @@ in
   # declared here so other devices never conflict with this one.
   my.username = "mooling";
   my.hostname = hostname;
-  my.desktop = desktop;
-  # Matches the scale of the niri output block in
-  # ./desktop/noctalia/niri-host.kdl and the Umbriel host TOML.
-  my.displayScale = 1.5;
+  my.desktopLayer = lib.mkIf (!noDisplay) desktop;
+  my.noDisplay = noDisplay;
+  my.locale = "zh_CN.UTF-8";
+  my.wine.enableFishOverrides = true;
+  # Default scale for displays that do not set a per-monitor scale.
+  my.displayScale = lib.mkIf (!noDisplay) 1.5;
+  provide.my.x11Monitor = lib.mkIf (!noDisplay) "main";
+
+  # The panel supports only 2560x1440@165.003 and 2560x1440@40.002. Keep these
+  # hardware-specific output values in the host display binding.
+  provide.my.displayBindings = lib.mkIf (!noDisplay) {
+    main = {
+      output = "eDP-1";
+      mode = "2560x1440@165.003";
+      vrr = true;
+      scale = 1.5;
+      transform = 0;
+    };
+  };
 
   # Ganzhou, Jiangxi. Shared by Noctalia's auto schedule and the login screen.
   my.solarLocation = {
@@ -26,57 +45,44 @@ in
     longitude = 115.34822;
   };
 
-  imports = [
-    ./hardware-configuration.nix
-    ./gpu.nix
-    # ./nix-builder.nix
-    ./clash-verge-fix.nix
-    ./smartd.nix
-    ./steam-storage.nix
-    ../../modules/optional/howdy.nix
-    ../../modules/optional/obs.nix
-    ../../modules/optional/gaming.nix
-    ../../modules/optional/wine.nix
-    ../../modules/system/config.nix
-    ../../modules/system/i18n.nix
-    ../../modules/system/fonts.nix
-    ../../modules/system/networking.nix
-    ../../modules/system/keyring.nix
-    ../../modules/system/nix.nix
-    ../../modules/system/packages.nix
-    ../../modules/system/services.nix
-    ../../modules/system/users.nix
-    ../../modules/system/virtualisation.nix
-    ../../modules/system/obs.nix
-    ../../modules/system/polkit.nix
-    ./desktop/${desktop}/default.nix
-    # Switching desktop: change the let binding above and prepare
-    # <host>/desktop/<new desktop>/.
-  ];
-
-  boot.loader = {
-    efi.canTouchEfiVariables = true;
-    systemd-boot.enable = true;
-    systemd-boot.configurationLimit = 10;
-  };
-
-  # Emulate aarch64 via qemu-user + binfmt so Nix can build with
-  # buildPlatform = aarch64 (native hash) and pull prebuilt aarch64
-  # binaries from cache.nixos.org instead of locally cross-compiling.
-  boot.binfmt = {
-    emulatedSystems = [ "aarch64-linux" ];
-    # Keep binfmt available for executing foreign binaries, while directing
-    # aarch64 derivations to the native remote builder.
-    addEmulatedSystemsToNixSandbox = false;
-  };
-
-  boot.kernelPackages = pkgs.linuxPackages_latest;
-
-  # Firebat T5K uses the Clevo keyboard protocol supported by tuxedo-drivers.
-  hardware.tuxedo-drivers.enable = true;
-  boot.kernelModules = [ "tuxedo_keyboard" "clevo_acpi" ];
-
-  boot.resumeDevice = "/dev/disk/by-uuid/a501b045-c049-49c5-bea8-bdb84e0651f1";
+  imports =
+    [
+      ./hardware-configuration.nix
+      ./boot.nix
+      ./gpu.nix
+      ./compositor-gpu.nix
+      # ./nix-builder.nix
+      ./smartd.nix
+      ./steam-storage.nix
+      ../../definition
+      ../../modules/system/i18n.nix
+      ../../modules/system/fonts.nix
+      ../../modules/system/networking.nix
+      ../../modules/system/keyring.nix
+      ../../modules/system/nix.nix
+      ../../modules/system/packages.nix
+      ../../modules/system/services.nix
+      ../../modules/system/users.nix
+    ]
+    ++ optionalImports [
+      ../../apps/firefox.nix
+      ../../modules/optional/howdy.nix
+      ../../modules/optional/virtualisation.nix
+    ]
+    ++ lib.optionals (!noDisplay) (
+      [
+        ./clash-verge-fix.nix
+        ../../modules/system/polkit.nix
+        desktopModules.${desktop}
+      ]
+      ++ optionalImports [
+        ../../apps/clash-verge.nix
+        ../../modules/optional/obs.nix
+        ../../modules/optional/gaming.nix
+        ../../modules/optional/wine.nix
+      ]
+    )
+    ++ lib.optionals (!noDisplay && builtins.pathExists hostDesktop) [ hostDesktop ];
 
   zramSwap.enable = true;
   services.earlyoom.enable = true;

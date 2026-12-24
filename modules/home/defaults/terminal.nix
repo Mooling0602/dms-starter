@@ -1,10 +1,10 @@
 { ... }:
 
-# Home-manager module, has been imported by default.
+# Home-manager module for terminal emulators, has been imported by default.
 #
 # Desktop-independent terminal configuration: which terminals exist and how they
 # look. Colour theming that depends on the running desktop session lives in the
-# desktop module instead (e.g. modules/desktop/dms-with-niri/terminal.nix).
+# desktop module instead (e.g. modules/desktop/dms/terminal.nix).
 
 {
   # Which terminal "open a terminal" means. xdg-terminal-exec resolves the

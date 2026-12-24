@@ -2,10 +2,9 @@
 //
 // This is the payload of Noctalia's built-in "niri" template, copied verbatim.
 // It is NOT used as a built-in template here: that one hardwires both its
-// output path and an include appended to ~/.config/niri/config.kdl, and that
-// directory belongs to dms-with-niri. The layer instead declares a user
-// template (see default.nix) that renders this file into its own config
-// directory, so the two desktops never write to each other's files.
+// output path and an include appended to ~/.config/niri/config.kdl, which is
+// managed by Home Manager in this layer. The layer instead declares a user
+// template that renders this file without modifying the main configuration.
 //
 // Every color placeholder below is filled from the active Noctalia palette;
 // the values are the same ones the gtk/qt/kcolorscheme templates receive.

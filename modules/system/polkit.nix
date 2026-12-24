@@ -9,7 +9,9 @@
   # here, and every call still passes through polkit: an action only proceeds
   # when a rule grants it or the authentication agent approves a prompt.
   #
-  # See MAINTENANCE.md, "setuid pkexec wrapper", for the reason and the
-  # conditions under which this can be dropped again.
+  # The wrapper itself grants no permissions: every call still goes through
+  # polkit rules or authentication. It is enabled here because desktop layers
+  # rely on pkexec for privileged graphical helpers. See MAINTENANCE.md,
+  # "setuid pkexec wrapper", for the removal conditions.
   security.polkit.enablePkexecWrapper = true;
 }

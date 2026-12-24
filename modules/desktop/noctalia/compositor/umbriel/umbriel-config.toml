@@ -1,15 +1,16 @@
 # Declarative Umbriel configuration for the umbriel-with-noctalia desktop.
 #
 # Installed read-only at ~/.config/umbriel/config.toml by the Home Manager
-# module. Includes resolve relative to this file, hosts override outputs through
-# host.toml and Noctalia renders the live palette into noctalia.toml; both are
-# optional so a missing palette costs only the colors.
+# module. Includes resolve relative to this file. The generated outputs.toml
+# contains display policy, host.toml contains machine-specific settings, and
+# Noctalia renders the live palette into noctalia.toml. Each include is optional
+# so a missing file costs only the source it provides.
 #
 # Most keys apply on save; the ones that need a restart are noted in the
 # upstream documentation. Check edits with `umbriel config validate`.
 
 [include.optional]
-files = [ "host.toml", "noctalia.toml" ]
+files = [ "outputs.toml", "host.toml", "noctalia.toml" ]
 
 [general]
 # Noctalia is a systemd user service on graphical-session.target, so it is not

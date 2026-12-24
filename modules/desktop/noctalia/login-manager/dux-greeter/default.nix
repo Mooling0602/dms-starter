@@ -21,12 +21,13 @@
 # without an [Install] section).
 {
   imports = [ ./greeter-appearance.nix ];
-  config = lib.mkIf (config.my.noctalia.loginManager == "dux-greeter") {
+  config = lib.mkIf (config.my.loginManager == "dux-greeter") {
+    provide.my.loginManagerDisplayProtocol = "wayland";
     # Dux runs its own niri for the greeter even when the user session is Umbriel.
     programs.niri.enable = true;
     # The niri NixOS module otherwise defaults autologin to niri even when it is
     # only a greeter dependency. Hosts can still explicitly override this.
-    services.displayManager.defaultSession = lib.mkIf (config.my.noctalia.compositor == "umbriel")
+    services.displayManager.defaultSession = lib.mkIf (config.my.compositor == "umbriel")
       (lib.mkOverride 900 "umbriel");
     services.displayManager.dux-greeter = {
       enable = true;
@@ -35,7 +36,7 @@
     };
 
     # The module creates the dms-greeter user and group; membership lets this user
-    # reach the greeter cache, same as the dms-with-niri layer.
+    # reach the greeter cache, same as the DMS layer.
     users.users.${config.my.username}.extraGroups = [ "dms-greeter" ];
 
     systemd.services."getty@tty2" = {

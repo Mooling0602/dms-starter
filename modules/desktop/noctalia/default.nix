@@ -11,25 +11,18 @@ in
     ./login-manager/system.nix
   ];
 
-  options.my.noctalia = {
-    compositor = lib.mkOption {
-      type = lib.types.enum [ "umbriel" "niri" ];
-      default = "umbriel";
-      description = "Compositor used by the Noctalia desktop.";
-    };
-    loginManager = lib.mkOption {
-      type = lib.types.enum [ "noctalia-greeter" "dux-greeter" ];
-      default = "noctalia-greeter";
-      description = "Login manager used by the Noctalia desktop.";
-    };
-  };
-
   config = {
-    my.desktopImplementationLoaded = true;
-    assertions = [ {
-      assertion = config.my.desktop == desktopName;
-      message = "my.desktop must match the imported desktop implementation ${desktopName}.";
-    } ];
+    my.compositor = lib.mkDefault "umbriel";
+    my.loginManager = lib.mkDefault "noctalia-greeter";
+    provide.my.compositorCandidates = [ "umbriel" "niri" ];
+    provide.my.loginManagerCandidates = [ "noctalia-greeter" "dux-greeter" ];
+    provide.my.desktopImplementationLoaded = true;
+    assertions = [
+      {
+        assertion = config.my.desktopLayer == desktopName;
+        message = "my.desktopLayer must match the imported desktop implementation ${desktopName}.";
+      }
+    ];
 
     home-manager.sharedModules = [ ./shell.nix ];
     xdg.sounds.enable = true;

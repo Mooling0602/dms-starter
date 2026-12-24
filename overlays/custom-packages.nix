@@ -20,7 +20,7 @@ final: prev:
   niri-input-portal = inputs.nix-packages.packages.${final.stdenv.hostPlatform.system}.niri-input-portal;
   startlive = inputs.nix-packages.packages.${final.stdenv.hostPlatform.system}.startlive;
   # QQ Wayland fix launcher, installed into the user environment
-  # by modules/home/mooling/packages.nix. Upstream's nixosModules
+  # by apps/qq/default.nix. Upstream's nixosModules
   # is not imported: it would also add the package and pkgs.qq to
   # environment.systemPackages. qqPackage pins the launcher to the
   # same pkgs.qq so its --doctor check works.

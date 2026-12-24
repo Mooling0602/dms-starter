@@ -20,8 +20,6 @@
     "modesetting"
   ];
 
-  boot.kernelParams = [ "i915.enable_guc=3" ];
-
   hardware.nvidia = {
     open = true;
     modesetting.enable = true;

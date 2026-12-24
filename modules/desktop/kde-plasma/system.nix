@@ -1,4 +1,4 @@
-{ config, ... }:
+{ config, lib, ... }:
 
 # system module for the setup of desktop module kde-plasma
 
@@ -12,41 +12,35 @@ let
   desktopName = baseNameOf ./.;
 in
 {
-  imports = optionalImports [
-    ./keyring.nix
-  ];
+  imports = [
+    ./compositor/kwin/system.nix
+    ./login-manager/plasma-login-manager/default.nix
+  ] ++ optionalImports [ ./keyring.nix ];
 
-  # Used by the fallback assertion in modules/system/config.nix: only set when
+  # Used by the fallback assertion in definition/default.nix: only set when
   # this module is present. Stays false when the desktop layer is imported but
   # the implementation is missing from `imports`, and that side reports it.
-  my.desktopImplementationLoaded = true;
+  provide.my.desktopImplementationLoaded = true;
+  provide.my.compositorCandidates = [ "kwin" ];
+  provide.my.loginManagerCandidates = [ "plasma-login-manager" ];
+  my.compositor = lib.mkDefault "kwin";
+  my.loginManager = lib.mkDefault "plasma-login-manager";
 
-  # This module asserts that it is the desktop declared by my.desktop. The two
-  # sides come from independent sources: my.desktop is the let binding written
+  # This module asserts that it is the desktop declared by my.desktopLayer. The two
+  # sides come from independent sources: my.desktopLayer is the let binding written
   # by hand at the top of hosts/<host>/default.nix, desktopName is this file's
   # own directory name. The half-wrong case (declared A, loaded B) is therefore
   # caught at evaluation time (this did happen on kde-plasma).
   assertions = [
     {
-      assertion = config.my.desktop == desktopName;
+      assertion = config.my.desktopLayer == desktopName;
       message = ''
-        桌面模块不一致：my.desktop 声明的是 "${config.my.desktop}"，
+        桌面模块不一致：my.desktopLayer 声明的是 "${config.my.desktopLayer}"，
         但实际加载的桌面实现是 "${desktopName}"。
 
         当前加载的是 modules/desktop/${desktopName}/system.nix。
-        通常意味着 hosts/<host>/default.nix 顶部的 `desktop` let 绑定与
-        hosts/<host>/desktop/${config.my.desktop}/default.nix 里 import 的实现
-        不是同一个：前者决定 my.desktop，后者决定实际加载哪个实现。
+        请检查主机的 `desktop` let 绑定与桌面实现映射，以及是否存在额外导入。
       '';
     }
   ];
-
-  services.desktopManager.plasma6.enable = true;
-
-  services.displayManager.plasma-login-manager = {
-    enable = true;
-  };
-
-  # Use password in login screen to auto unlock keyring.
-  security.pam.services.plasmalogin.howdy.enable = false;
 }

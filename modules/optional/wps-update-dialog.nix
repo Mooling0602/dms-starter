@@ -1,6 +1,7 @@
 { pkgs, ... }:
 
-# Home-manager module, should be imported in user space
+# Home-manager module for office docs,
+# should be imported in user space (home or user layer)
 #
 # WPS Office shows its "new version available" prompt as a frameless modal X11
 # dialog. Under xwayland-satellite (the X server niri spawns) that window ends
@@ -23,7 +24,7 @@ let
     name = "wps-update-dialog-guard";
     runtimeInputs = [ (pkgs.python3.withPackages (ps: [ ps.xlib ])) ];
     text = ''
-      exec python3 ${./wps-update-dialog-guard.py}
+      exec python3 ${../../scripts/optional/wps-update-dialog/guard.py}
     '';
   };
 in

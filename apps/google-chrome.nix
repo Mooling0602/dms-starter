@@ -1,0 +1,18 @@
+{ pkgs, ... }:
+
+{
+  home.packages = [
+    # On Linux Chrome picks its keyring backend from XDG_CURRENT_DESKTOP: KDE
+    # goes to KWallet's "Chrome Keys/Chrome Safe Storage", everything else
+    # (niri falls into DESKTOP_ENVIRONMENT_OTHER) goes to libsecret's "Chrome
+    # Safe Storage". The two backends generate independent random keys yet both
+    # use the v11 prefix, so after switching desktops the same profile reads
+    # the other key, cannot decrypt account tokens and asks for a re-login.
+    # Pinning libsecret makes both desktops share one key (the Secret Service
+    # store is provided on every desktop by modules/system/keyring.nix). See
+    # MAINTENANCE.md.
+    (pkgs.google-chrome.override {
+      commandLineArgs = "--password-store=gnome-libsecret";
+    })
+  ];
+}

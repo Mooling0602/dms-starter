@@ -1,4 +1,6 @@
-{ username, hostname, ... }:
+{ username, hostname, noDisplay }:
+
+# Home layer. That's try Home-Manager from here.
 
 let
   optionalImports = import ../../utils/optional_import.nix;
@@ -9,21 +11,22 @@ in
   # (see modules/desktop/<name>/system.nix). Only desktop-independent
   # configuration lives here.
   imports = optionalImports [
-    ./defaults/packages.nix
-    ./defaults/theme.nix
+    ../../apps/home-packages.nix
+    ../../apps/ltrace.nix
+    ../../apps/nixos-rebuild-nom.nix
     ./defaults/ssh.nix
-    ./defaults/nvchad.nix
-    ./defaults/wine.nix
-    ./defaults/terminal.nix
-    ./defaults/zed.nix
-    ./defaults/file-manager.nix
     ./defaults/xdg.nix
     ./${username}/default.nix
     ./${username}/git.nix
     ./${username}/packages.nix
-    ./${username}/avatar.nix
     ../../hosts/${hostname}/users/${username}.nix
-  ];
+  ] ++ (if noDisplay then [ ] else optionalImports [
+    ./defaults/theme.nix
+    ./defaults/terminal.nix
+    ./defaults/file-manager.nix
+    ./defaults/ide.nix
+    ./${username}/avatar.nix
+  ]);
 
   home.username = username;
   home.homeDirectory = "/home/${username}";

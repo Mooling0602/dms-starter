@@ -1,17 +1,16 @@
-{ pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
-# system module, can be imported in host/<hostname> (or any other place?)
+# System module that provides the Windows executable runtime.
 
 {
   environment.systemPackages = with pkgs; [
     wineWow64Packages.full
     winetricks
-    # wine64 -> wine link (winetricks need wine64 executable in WoW64 mode)
+    # wine64 -> wine link (winetricks needs the wine64 executable in WoW64 mode).
     (pkgs.runCommand "wine64-symlink" { } ''
       mkdir -p $out/bin
       ln -s ${wineWow64Packages.full}/bin/wine $out/bin/wine64
     '')
-
   ];
 
   environment.variables = {
@@ -24,4 +23,9 @@
     ];
   };
 
+  environment.etc = lib.mkIf config.my.wine.enableFishOverrides {
+    "fish/conf.d/wine.fish".text = ''
+      set -gx WINEDLLOVERRIDES "winealsa.drv=d"
+    '';
+  };
 }

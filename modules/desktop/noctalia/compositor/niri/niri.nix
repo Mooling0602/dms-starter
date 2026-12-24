@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, niriOutputFile, pkgs, ... }:
 
 # Home Manager module for the Noctalia niri compositor.
 #
@@ -63,6 +63,7 @@ let
     cp ${generated} check/config.kdl
     cp ${palette} check/noctalia.kdl
     cp ${./niri-custom-default.kdl} check/custom.kdl
+    cp ${niriOutputFile} check/outputs.kdl
     touch check/host.kdl
     if ! niri validate -c "$(pwd)/check/config.kdl" > validate.log 2>&1; then
       cat validate.log >&2
@@ -79,9 +80,10 @@ in
 {
   xdg.configFile = {
     "niri/config.kdl".source = checked;
+    "niri/outputs.kdl".source = niriOutputFile;
 
-    # Included at the end of config.kdl, so hosts/<host>/desktop/<name>/ can
-    # override the shared defaults. Hosts override `source` with lib.mkForce.
+    # Included after outputs.kdl, so hosts/<host>/desktop/<name>/ can add
+    # machine-specific settings. Hosts override `source` with lib.mkForce.
     "niri/host.kdl".source = ./niri-host-default.kdl;
   };
 

@@ -13,12 +13,14 @@
 # in place gives a keyring that never unlocks, or a portal pointing at a
 # backend that is no longer installed.
 {
-  services.oo7.enable = true;
+  config = lib.mkIf (!config.my.noDisplay) {
+    services.oo7.enable = true;
 
-  services.gnome.gnome-keyring.enable = false;
+    services.gnome.gnome-keyring.enable = false;
 
-  xdg.portal.config = {
-    common."org.freedesktop.impl.portal.Secret" = [ "oo7-portal" ];
-    niri."org.freedesktop.impl.portal.Secret" = lib.mkForce [ "oo7-portal" ];
+    xdg.portal.config = {
+      common."org.freedesktop.impl.portal.Secret" = [ "oo7-portal" ];
+      niri."org.freedesktop.impl.portal.Secret" = lib.mkForce [ "oo7-portal" ];
+    };
   };
 }

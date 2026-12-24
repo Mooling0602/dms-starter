@@ -1,6 +1,6 @@
 { pkgs, ... }:
 
-# Home-manager module, should be imported in user space
+# Home-manager module, should be imported in user space (home or user layer)
 #
 # Bridges legacy XEmbed tray icons into the StatusNotifierItem tray of the
 # running shell. X11 applications, notably Wine programs that call
@@ -17,6 +17,11 @@
 # snixembed bridges the other direction (StatusNotifierItem to XEmbed, for
 # X11 window managers). Only this one executable runs here, and the rest of
 # the plasma-workspace closure is already in the system closure anyway.
+#
+# The patched plasma-workspace clips the proxy's 32x32 XEmbed container from
+# presentation. Some XWayland compositors ignore the container's
+# _NET_WM_WINDOW_OPACITY property and otherwise show this container as a black
+# square that can cover the bar.
 #
 # Known limits: an XEmbed icon is a small pixmap, so it keeps its original
 # 22 to 24 pixel size and looks soft on a HiDPI output, and the application's

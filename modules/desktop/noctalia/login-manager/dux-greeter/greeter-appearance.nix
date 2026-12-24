@@ -218,7 +218,7 @@ let
   '';
 in
 {
-  config = lib.mkIf (config.my.noctalia.loginManager == "dux-greeter") {
+  config = lib.mkIf (config.my.loginManager == "dux-greeter") {
     # greetd's preStart copies ~/.cache/DankMaterialShell/dms-colors.json into its
     # own directory and renames it to colors.json, so the file has to exist in the
     # home directory. Linking it at the store path keeps a single source of truth

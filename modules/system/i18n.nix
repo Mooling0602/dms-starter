@@ -1,10 +1,11 @@
-{ pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
-  locale = "zh_CN.UTF-8";  # Change this to set your language environment
+  locale = config.my.locale;
+  timeZone = if config.my.timeZone != null then config.my.timeZone else if locale == "zh_CN.UTF-8" then "Asia/Shanghai" else null;
 in
 {
-  time.timeZone = "Asia/Shanghai";  # Change this to set your local timezone
+  time.timeZone = lib.mkIf (timeZone != null) timeZone;
 
   i18n.defaultLocale = locale;
 
@@ -20,12 +21,13 @@ in
     LC_TIME = locale;
   };
 
-  i18n.supportedLocales = [
+  i18n.supportedLocales = lib.unique [
+    "${locale}/${lib.last (lib.splitString "." locale)}"
     "zh_CN.UTF-8/UTF-8"
     "en_US.UTF-8/UTF-8"
   ];
 
-  i18n.inputMethod = {
+  i18n.inputMethod = lib.mkIf (!config.my.noDisplay) {
     type = "fcitx5";
     enable = true;
     fcitx5.waylandFrontend = true;

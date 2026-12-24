@@ -1,5 +1,7 @@
 { config, ... }:
 
+# Oh My Nix~~~
+
 {
   nix.settings = {
     experimental-features = [

@@ -4,6 +4,9 @@
 # not meant to be used as is.
 
 {
+  home.file.".config/git/allowed_signers".source =
+    ../../../assets/mooling/allowed_signers;
+
   programs.git = {
     enable = true;
     settings = {
@@ -27,7 +30,7 @@
         };
       };
       safe = {
-        directory = "*";
+        directory = "~/*";
       };
       init = {
         defaultBranch = "main";

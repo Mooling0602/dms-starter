@@ -1,7 +1,7 @@
-# User profile in specific host machine
+# Host-specific user profiles
 
-These `${username}.nix` modules are imported by [home-manager](../../../modules/home/default.nix#L23) as `hosts/${hostname}/users/${username}.nix`.
+A `${username}.nix` module in this directory is imported by [modules/home/default.nix](../../../modules/home/default.nix) as `hosts/${hostname}/users/${username}.nix`.
 
-`${username}` and `${hostname}` come from this host's identity: `hostname` is the `hosts/` directory name injected by `flake.nix`, and `username` is `my.username` set in [default.nix](../default.nix). When both match this file's name, the configuration is actually applied; otherwise the import is skipped with a warning.
+`username` is the Home Manager argument derived from `my.username`, and `hostname` is the host directory name injected by `flake.nix`. The module applies only when both values match this host and this file's name; otherwise the optional import is skipped with a warning.
 
-Note that `${username}` and `${hostname}` here are the module arguments, not variables defined in `flake.nix`, which no longer carries any device identity.
+[简体中文](README.zh.md)

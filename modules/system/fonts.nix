@@ -1,5 +1,7 @@
 { pkgs, ... }:
 
+# Suggested fonts for any environment.
+
 {
   fonts.packages = with pkgs; [
     sarasa-gothic

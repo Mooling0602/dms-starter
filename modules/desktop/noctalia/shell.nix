@@ -12,6 +12,7 @@ in
     ./ui.nix
     ./fcitx-theme-sync.nix
     ./theme-auto.nix
+    ../../optional/xembed-sni-proxy.nix
   ];
 
   # Noctalia reads every ~/.config/noctalia/*.toml first and settings.toml last,
@@ -73,10 +74,8 @@ in
         #
         # The built-in niri template is deliberately not enabled: besides
         # rendering the palette it appends `include "noctalia.kdl"` to
-        # ~/.config/niri/config.kdl, which belongs to dms-with-niri, and it can
-        # only write to that same directory. "niri-colors" below is the
-        # equivalent user template with both paths redirected into this
-        # desktop's own config directory.
+        # ~/.config/niri/config.kdl, which Home Manager owns in this session.
+        # "niri-colors" below renders the palette without modifying that file.
         templates = {
           enable_builtin_templates = true;
           builtin_ids = [
@@ -299,6 +298,6 @@ in
     };
   };
 
-  xdg.configFile."noctalia/kitty-palette.conf".source = ./kitty-palette.conf;
-  xdg.configFile."noctalia/nvim-palette.lua".source = ./nvim-palette.lua;
+  xdg.configFile."noctalia/kitty-palette.conf".source = ../../../assets/noctalia/kitty-palette.conf;
+  xdg.configFile."noctalia/nvim-palette.lua".source = ../../../assets/noctalia/nvim-palette.lua;
 }

@@ -1,0 +1,5 @@
+# Host specific Umbriel settings for mooling-laptop.
+#
+# Included by the shared config for settings that are specific to this host.
+# Output policy is generated from provide.my.displayBindings, so this file must
+# not declare a duplicate output table.
