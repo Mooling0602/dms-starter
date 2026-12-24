@@ -3,10 +3,6 @@
 {
   hardware.uinput.enable = true;
 
-  systemd.services."user-runtime-dir@".serviceConfig.ExecStartPost = [
-    "-${pkgs.acl}/bin/setfacl -m u:${config.my.username}:x /run/user/%i"
-  ];
-
   systemd.services.greetd.serviceConfig.UMask = "0007";
 
   users.users.${config.my.username} = {
