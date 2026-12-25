@@ -1,0 +1,7 @@
+{
+  "isLightMode": false,
+  "perModeWallpaper": true,
+  "wallpaperPath": "@HOME@/.local/share/wallpapers/wallpaper-dark.png",
+  "wallpaperPathDark": "@HOME@/.local/share/wallpapers/wallpaper-dark.png",
+  "wallpaperPathLight": "@HOME@/.local/share/wallpapers/wallpaper-light.png"
+}

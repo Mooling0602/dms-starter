@@ -99,13 +99,17 @@ Desktop-independent terminal programs, fonts, and preferences live in `modules/h
 
 ## DMS with Niri
 
-DMS and Niri runtime files under `~/.config/niri/` and `~/.config/DankMaterialShell/` are managed by the applications. Home Manager must not mount `~/.config/niri/config.kdl` or `~/.config/niri/dms/*.kdl` there.
+DMS 2.3's Niri support is an optional Home Manager add-on. `modules/desktop/dms/compositor/niri/home.nix` imports niri-flake's config-only `homeModules.config` and DMS's `homeModules.niri`. `programs.niri.settings` contributes session hooks that DMS does not generate: the `xrdb` merge that loads `Xft.dpi` and the `Mod+Shift+Space` InputCapture release binding. It also sets `layout.border.enable = true`, because niri-flake's empty-settings default renders `border { off; }`, while enabling it makes DMS append the border fix after all includes so DMS's border width takes effect. Home Manager owns `~/.config/niri/config.kdl` and the generated `~/.config/niri/hm.kdl`; the generated config includes `hm.kdl` and DMS's writable `~/.config/niri/dms/*.kdl` fragments through optional includes. `programs.dank-material-shell.niri.includes.filesToInclude` is explicit and adds `input`, because DMS 2.3 writes `dms/input.kdl` but omits it from the default include list. See `MAINTENANCE.md` for the workaround and removal condition.
 
-On `mooling-laptop`, the DMS host extension starts Niri with a temporary wrapper config that includes the application's writable Niri config first and the selected host GPU fragment last. It uses the system or packaged default config if the user config is absent, and does not export `NIRI_CONFIG` to desktop applications. See `MAINTENANCE.md` for the limits and verification.
+DMS uses the Nixpkgs Niri 26.04 package installed by the NixOS module. The Home Manager Niri package is pinned to the same `config.programs.niri.package` through `home-manager.extraSpecialArgs.dmsNiriPackage`, because niri-flake's own Niri 25.08 default cannot evaluate with this nixpkgs. `homeModules.niri` is not imported, since this desktop already owns its portal and keyring setup.
+
+DMS loads `~/.config/dms/settings.json` and then `~/.config/dms/config.d/*.json` in lexical order, writing a changed setting back to the highest-priority file that defines its key. `modules/desktop/dms/theme.nix` seeds a writable `~/.config/dms/config.d/00-nixos.json` with dynamic wallpaper theming, the shared Sarasa and Maple fonts, and per-mode Tela icons. It also seeds a writable `~/.local/state/dms/session.json` with dark mode, both shared wallpapers, and per-mode wallpaper selection for the first-run state. Both files are installed only when absent and belong to DMS afterward. Do not mount them through Home Manager: store symlinks make the DMS settings GUI read-only. The settings seed disables `syncModeWithPortal`, preventing an unset portal color scheme from switching a new DMS session to light mode.
+
+On `mooling-laptop`, the DMS host extension starts Niri with a temporary wrapper config that includes the Home Manager `~/.config/niri/config.kdl` first and the selected host GPU fragment last. It uses the system or packaged default config if the user config is absent, and does not export `NIRI_CONFIG` to desktop applications. See `MAINTENANCE.md` for the limits and verification.
 
 DMS runs through systemd with `programs.dank-material-shell.systemd.enable = true`. It does not use `niri.enableSpawn`, so a crash is restarted by the user service manager.
 
-The configuration originally ran DMS's snapshot restore activation, but the refactor removed that module. Snapshots under `user_profiles/mooling/desktop-config/` remain for backup and review; they are not restored automatically. Regenerating a DMS snapshot interactively uses `printf "1\n1-3\n1\ny\n" | DMS_PRIVESC=sudo dms setup`; versioning a snapshot copies the changed files from `~/.config/niri/` and `~/.config/DankMaterialShell/` back into `user_profiles/mooling/desktop-config/` and reviews the Git diff.
+The configuration originally ran DMS's snapshot restore activation, but the refactor removed that module. Snapshots under `user_profiles/mooling/desktop-config/` remain for backup and review; they are not restored automatically. Regenerating a DMS snapshot interactively uses `printf "1\n1-3\n1\ny\n" | DMS_PRIVESC=sudo dms setup`; versioning a snapshot copies the changed files from `~/.config/niri/`, `~/.config/dms/`, and `~/.local/state/dms/` back into `user_profiles/mooling/desktop-config/` and reviews the Git diff.
 
 The Qt theme variables `QT_QPA_PLATFORMTHEME=qt6ct` and `QT_QPA_PLATFORMTHEME_QT6=qt6ct`, together with `QT_WAYLAND_DECORATION=ssd` and `QT_WAYLAND_DISABLE_WINDOWDECORATION=1`, are declared through systemd user session variables so applications started by Niri and DMS receive the same environment. Niri carries the same theme values where required.
 
@@ -190,8 +194,8 @@ The following fixes are already part of the configuration and are recorded here 
 
 | Problem | Resolution |
 |---|---|
-| Repeated `config.kdl` conflicts | DMS and Niri runtime files are not managed by Home Manager. |
-| DMS GUI settings became read-only or disappeared | Removed the declarative DMS session module. |
+| Repeated `config.kdl` conflicts | Home Manager owns the DMS Niri entry config; DMS owns its writable included fragments and settings. |
+| DMS GUI settings became read-only or disappeared | Seed writable DMS settings only when absent; do not mount them from Home Manager. |
 | Qt applications started by DMS had missing environment variables | Set session variables through systemd user environment. |
 | Qt title bars had inconsistent decoration | Set Wayland decoration variables so the compositor provides server-side decorations. |
 | Dolphin had no application for "Open With" | Linked the generated `applications.menu`. |

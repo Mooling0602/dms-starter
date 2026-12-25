@@ -76,7 +76,7 @@ in
 
 ### DankMaterialShell 加 Niri
 
-DMS 和 Niri 的运行时文件由应用自己管理。Home Manager 不挂载 `~/.config/niri/config.kdl` 或 DMS 的 Niri 配置片段。DMS 以 systemd 用户服务运行。
+Home Manager 声明 DMS 的 Niri 入口配置 `~/.config/niri/config.kdl` 和生成的 `hm.kdl`。DMS 生成并维护其中包含的 `~/.config/niri/dms/*.kdl` 片段。DMS 的初始主题、字体、图标和壁纸状态以可写文件形式写入 `~/.config/dms/config.d/` 和 `~/.local/state/dms/`，之后可在设置窗口中修改。DMS 以 systemd 用户服务运行。
 
 ## 部署新机器
 
@@ -111,7 +111,7 @@ du -sh /nix/store
 
 ## 配置边界
 
-- DMS 和 Niri 的运行时配置不由 Home Manager 挂载。
+- DMS 的 Niri 入口配置由 Home Manager 声明，DMS 维护的配置片段和初始设置保持可写。
 - Noctalia 的 Niri 主配置是声明式的，另留可写的 `custom.kdl` 覆盖文件。
 - `user_profiles/<username>/desktop-config/` 下的 DMS/Niri 快照用于备份和审查。重构已移除自动恢复。
 - NvChad Lua 配置来自 `github:Mooling0602/NvCfg`，本仓库只保留包装和运行时依赖。

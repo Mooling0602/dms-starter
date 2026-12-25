@@ -1,0 +1,13 @@
+{
+  "currentThemeCategory": "dynamic",
+  "currentThemeName": "dynamic",
+  "generateThemeAtStartup": true,
+  "runDmsMatugenTemplates": true,
+  "syncModeWithPortal": false,
+  "fontFamily": "Sarasa UI SC",
+  "monoFontFamily": "Maple Mono NF CN",
+  "displayFontFamily": "Sarasa UI SC",
+  "iconThemeDark": "Tela-dark",
+  "iconThemeLight": "Tela-light",
+  "iconThemePerMode": true
+}

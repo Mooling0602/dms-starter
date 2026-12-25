@@ -12,6 +12,7 @@ in
 {
   imports = optionalImports [
     ./terminal.nix
+    ./theme.nix
     ./ui.nix
     ./packages.nix
     ./fcitx-theme-sync.nix

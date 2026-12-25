@@ -76,7 +76,7 @@ A host using Noctalia sets `desktop = "noctalia"` and places hardware-specific o
 
 ### DankMaterialShell with Niri
 
-DMS and Niri runtime files are managed by the applications. Home Manager does not mount `~/.config/niri/config.kdl` or DMS's Niri fragments. DMS runs as a systemd user service.
+Home Manager declares DMS's Niri entry configuration at `~/.config/niri/config.kdl` and the generated `hm.kdl`. DMS generates and owns the included `~/.config/niri/dms/*.kdl` fragments. Initial DMS theme, font, icon, and wallpaper state is seeded as writable files under `~/.config/dms/config.d/` and `~/.local/state/dms/`, so the settings window can change it afterward. DMS runs as a systemd user service.
 
 ## Deploying a new machine
 
@@ -111,7 +111,7 @@ du -sh /nix/store
 
 ## Configuration boundaries
 
-- DMS and Niri runtime configuration is not mounted by Home Manager.
+- DMS's Niri entry configuration is declared by Home Manager, while DMS-owned fragments and seeded settings remain writable.
 - Noctalia's Niri configuration is declarative, with a separate writable `custom.kdl` overlay.
 - DMS/Niri snapshots under `user_profiles/<username>/desktop-config/` are for backup and review. Automatic restoration was removed by the refactor.
 - NvChad Lua configuration comes from `github:Mooling0602/NvCfg`; this repository keeps the wrapper and runtime dependencies.

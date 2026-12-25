@@ -29,7 +29,7 @@ let
   '';
 in
 {
-  # Keep the DMS config writable and include it before the host GPU override.
+  # Include the generated DMS config before the host GPU override.
   # The Niri service gets a command-line config, not an exported NIRI_CONFIG,
   # so applications do not mistake the temporary wrapper for the DMS config.
   systemd.user.services.niri.serviceConfig.ExecStart = lib.mkIf (config.my.compositor == "niri")
