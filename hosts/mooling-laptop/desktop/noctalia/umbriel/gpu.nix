@@ -1,4 +1,4 @@
-# The laptop specialisation selects the render GPU. NVIDIA rendering requires
+# The laptop compositor GPU option selects the render device. NVIDIA rendering requires
 # copies to the Intel framebuffer; the wlroots patch adds the CPU fallback.
 # getty@tty2 stays available if the session fails to start.
 

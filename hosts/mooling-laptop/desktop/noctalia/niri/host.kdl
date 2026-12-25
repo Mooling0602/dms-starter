@@ -4,8 +4,8 @@
 // Output policy is generated from provide.my.displayBindings, so this file
 // must not declare a duplicate output block.
 
-// The system specialisation selects the rendering device. The internal panel
-// remains connected to Intel, so NVIDIA rendering requires cross-GPU copies.
+// The selected compositor GPU determines the rendering device. The internal
+// panel remains connected to Intel, so NVIDIA rendering requires cross-GPU copies.
 debug {
     render-drm-device "@RENDER_DEVICE@"
 }

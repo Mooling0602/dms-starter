@@ -111,7 +111,7 @@ The Qt theme variables `QT_QPA_PLATFORMTHEME=qt6ct` and `QT_QPA_PLATFORMTHEME_QT
 
 ## Noctalia desktop layer
 
-On `mooling-laptop`, the normal generation selects the NVIDIA compositor render node and the `intel-compositor` NixOS specialisation selects the Intel render node. This applies to Noctalia Niri and Umbriel, and to DMS Niri when that desktop is selected in the host binding. Umbriel enables its NVIDIA CPU copy fallback only in the NVIDIA mode. The Intel internal panel and NVIDIA PRIME application offload remain configured independently of this selection. systemd-boot lists the specialisation as a separate entry rather than a collapsible submenu.
+On `mooling-laptop`, the normal generation selects the Intel compositor render node and the `nvidia-compositor` NixOS specialisation selects the NVIDIA render node. This applies to Noctalia Niri and Umbriel, and to DMS Niri when that desktop is selected in the host binding. Umbriel enables its NVIDIA CPU copy fallback only in the NVIDIA mode. The Intel internal panel and NVIDIA PRIME application offload remain configured independently of this selection. systemd-boot lists the specialisation as a separate entry rather than a collapsible submenu.
 
 `modules/desktop/noctalia/` provides Noctalia v5 from Nixpkgs; the pinned version is 5.8.0. It is the C++ v5 shell, rather than the Quickshell v4 shell. It supports `my.compositor = "umbriel"` or `"niri"` and `my.loginManager = "noctalia-greeter"` or `"dux-greeter"`. The defaults are Umbriel and Noctalia Greeter. Both hosts currently select Noctalia. The laptop compiles only the matching PAM helper from the same source; the shell itself comes from the binary cache.
 

@@ -40,11 +40,11 @@
 
 ### 笔记本的 Niri 开发版：验证 NVIDIA 渲染时的背景模糊
 
-- **位置：** `hosts/mooling-laptop/desktop/noctalia/niri/package.nix`；仅该桌面会话将 nixpkgs 的 Niri 26.04 源码替换为上游 Niri 2026-10-31 的固定提交，构建仍使用锁定 nixpkgs。主机的 `niri/host.kdl` 根据启动特化选择渲染设备。
+- **位置：** `hosts/mooling-laptop/desktop/noctalia/niri/package.nix`；仅该桌面会话将 nixpkgs 的 Niri 26.04 源码替换为上游 Niri 2026-10-31 的固定提交，构建仍使用锁定 nixpkgs。主机的 `niri/host.kdl` 根据所选的合成器 GPU 选择渲染设备。
 - **原因：** 内屏由 Intel 驱动而 Niri 在 NVIDIA 上渲染时，26.04 的非 xray 模糊不可见。上游 [niri#4378](https://github.com/niri-wm/niri/issues/4378) 描述了相同拓扑，并在更新 Smithay 后关闭；这份开发版是验证候选，并非本机已确认修复。NVIDIA 同时运行 Niri、OBS 和 NVENC 时，1440p60 的短录帧率正常。
 - **取舍：** 需要本地编译未发布的 Niri，可能引入其他回归；验证前保留旧系统 generation。客户端可以正常登录后，再核对模糊、OBS 录屏、屏幕共享及日常会话。
-- **移除条件：** 锁定 nixpkgs 的正式 Niri 已包含相关 Smithay 修复，并在本机同时验证模糊和录屏正常时，删除包覆盖及导入。若开发版仍不正常或引发回归，可先启动 Intel 合成器特化或旧世代，再排查问题。
-- **复查命令：** `systemctl --user status niri` 中运行路径应含 `26.04-unstable-2026-10-31`；上游源码内的版本字符串仍为 `26.04`，所以 `niri --version` 不能区分这两个构建。用 `journalctl --user -u niri -b | grep 'using as the render node'` 确认 NVIDIA，用 `niri validate -c ~/.config/niri/config.kdl` 检查配置；运行 `nvidia-offload obs`，用屏幕采集与 NVENC 实测 1440p60，查看渲染及编码丢帧并确认画面。上游状态见 [niri#4378](https://github.com/niri-wm/niri/issues/4378) 和 [niri#4395](https://github.com/niri-wm/niri/pull/4395)。
+- **移除条件：** 锁定 nixpkgs 的正式 Niri 已包含相关 Smithay 修复，并在本机同时验证模糊和录屏正常时，删除包覆盖及导入。若开发版仍不正常或引发回归，可先启动普通的 Intel 渲染启动项或旧世代，再排查问题。
+- **复查命令：** 从 `nvidia-compositor` 特化启动。`systemctl --user status niri` 中运行路径应含 `26.04-unstable-2026-10-31`；上游源码内的版本字符串仍为 `26.04`，所以 `niri --version` 不能区分这两个构建。用 `journalctl --user -u niri -b | grep 'using as the render node'` 确认 NVIDIA，用 `niri validate -c ~/.config/niri/config.kdl` 检查配置；运行 `nvidia-offload obs`，用屏幕采集与 NVENC 实测 1440p60，查看渲染及编码丢帧并确认画面。上游状态见 [niri#4378](https://github.com/niri-wm/niri/issues/4378) 和 [niri#4395](https://github.com/niri-wm/niri/pull/4395)。
 
 ### 笔记本 DMS Niri GPU 配置包装
 
@@ -501,13 +501,13 @@
 
 ### Umbriel 在 NVIDIA 上渲染的 CPU copy 补丁（本机）
 
-- **位置：** `patches/wlroots-0.20-mgpu-cpu-copy.patch`；`modules/desktop/noctalia/compositor/umbriel/system.nix` 用 `wlroots_0_20.overrideAttrs` 应用补丁，再用 `pkgs.umbriel.override { wlroots_0_20 = ...; }` 生成带补丁的 Umbriel；主机侧 `hosts/mooling-laptop/desktop/noctalia/umbriel/gpu.nix` 设置 `WLR_RENDER_DRM_DEVICE` 与 `WLR_DRM_MGPU_CPU_COPY=1`。
+- **位置：** `patches/wlroots-0.20-mgpu-cpu-copy.patch`；`modules/desktop/noctalia/compositor/umbriel/system.nix` 用 `wlroots_0_20.overrideAttrs` 应用补丁，再用 `pkgs.umbriel.override { wlroots_0_20 = ...; }` 生成带补丁的 Umbriel；主机侧 `hosts/mooling-laptop/desktop/noctalia/umbriel/gpu.nix` 设置 `WLR_RENDER_DRM_DEVICE`，且仅在 NVIDIA 模式中添加 `WLR_DRM_MGPU_CPU_COPY=1`。
 - **原因：** 内屏 `eDP-1` 接在 Intel 卡上。实测 NVIDIA 无法导入 Intel 的 dma-buf，Intel 也无法导入 NVIDIA 的 tiled dma-buf，NVIDIA GBM 又拒绝分配 LINEAR，所以两个方向都没有零拷贝路径。niri 能用 NVIDIA 渲染，是 Smithay 的 `MultiRenderer` 在找不到共同 modifier 时回退到 CPU copy，不是直接跨 GPU 扫描。
 - **补丁内容：** wlroots 0.20.2 的 `wlr_allocator_autocreate` 在开关打开时优先用渲染器的 DRM fd 分配输出缓冲；主 DRM backend 也初始化 mgpu renderer，并额外用 `WLR_RENDER_DRM_DEVICE` 建一个 NVIDIA readback renderer；CPU copy 模式下输出格式集合改用 readback renderer 的 render formats，`drm_surface_blit` 不再尝试让扫描 GPU 导入源缓冲，而是直接用 readback renderer 以 `DRM_FORMAT_ARGB8888` 读回，再用扫描 GPU 的 renderer 上传并 blit；`drm_connector_prepare` 在 CPU copy 模式下跳过扫描 GPU 的 modifier 检查。每个输出缓存 CPU 像素及上传纹理，在损伤信息可靠时只读回和上传损伤矩形，再将完整纹理绘制到轮换的目标缓冲。首次复制、损伤不可用、裁剪缩放、提交失败或重新配置后退回整帧；矩形超过 3 个或损伤面积达到 75% 时也退回整帧。光标仍整帧复制。
 - **代价：** 全屏更新时 2560x1440 每帧约 14.7 MB，60 Hz 约 0.9 GB/s 读加写，165 Hz 约 2.4 GB/s 读加 2.4 GB/s 写；局部更新可降低跨卡读回与上传，但最终目标缓冲仍整帧绘制。读回仍同步发生在合成器提交路径，wlroots GLES2 的读回包含 `glFinish`，可能增加延迟；ARGB8888 路径也会将高于 8 位的色深降到 8 位。这次优化已在实际设备上使用，面积阈值仍只是启发式；若高刷新率或重负载下仍卡顿，优先降到 60 Hz 或减少模糊，异步 PBO 则需要另行设计同步与帧延迟。
 - **同步边界：** 输出状态提供显式 wait timeline 时先等待该同步点；未提供时依赖 DMA-BUF 隐式同步。读回 context 的 `glFinish` 不能代替对另一个 context 的生产者同步，不能据此保证所有驱动组合正确，需在实际设备上观察撕裂和半帧。GLES2 会按 `wlr_buffer` 缓存 EGLImage 和 FBO，但每次仍创建纹理包装，并可能重新绑定图像。
-- **开关与回退：** `intel-compositor` 特化选择 Intel，且不设置 `WLR_DRM_MGPU_CPU_COPY`；普通启动项选择 NVIDIA 并启用该变量。单独将该变量设为 `0` 不会将渲染器切出 NVIDIA。开启 CPU copy 时，如果未指定渲染节点或渲染节点与主扫描设备属于同一物理 GPU，主 DRM backend 跳过 CPU copy，并以 ERROR 级别记录原因；分配器也按物理设备比较而不是比较 fd 数字，同卡保留 backend fd。节点无效或无法辨认设备则报错，不猜测设备关系。黑屏时切 `getty@tty2` 或启动旧世代。
-- **验证：** 新版补丁已构建通过 wlroots、Umbriel 与 `mooling-laptop` 系统闭包；Umbriel 构建测试 91 项通过、71 项跳过。该补丁已在实际双显卡设备上稳定使用了一段时间；曾在一次游戏直播时发生系统卡死，但尚未确认与此补丁有关。旧版已在 generation 38 登录成功，`nvidia-smi` 的进程列表能看到 `umbriel` 使用 NVIDIA 显存；`systemctl --user show umbriel.service -p Environment` 在 NVIDIA 模式应含两个变量，在 Intel 特化中只应包含 Intel 渲染设备；日志不应再出现 `Failed to pick primary buffer format`、`Unsupported CPU copy read format` 或每帧重复的 `eglCreateImageKHR` 错误。若黑屏，优先看 `Failed to import source buffer into CPU copy renderer`、`Failed to read pixels`、`Failed to upload CPU copy buffer` 或 `Failed to prepare source buffer for multi-GPU blit`。
+- **开关与回退：** 普通启动项选择 Intel 且不设置 `WLR_DRM_MGPU_CPU_COPY`；`nvidia-compositor` 特化选择 NVIDIA 并启用该变量。单独将该变量设为 `0` 不会将渲染器切出 NVIDIA。开启 CPU copy 时，如果未指定渲染节点或渲染节点与主扫描设备属于同一物理 GPU，主 DRM backend 跳过 CPU copy，并以 ERROR 级别记录原因；分配器也按物理设备比较而不是比较 fd 数字，同卡保留 backend fd。节点无效或无法辨认设备则报错，不猜测设备关系。黑屏时切 `getty@tty2` 或启动旧世代。
+- **验证：** 新版补丁已构建通过 wlroots、Umbriel 与 `mooling-laptop` 系统闭包；Umbriel 构建测试 91 项通过、71 项跳过。该补丁已在实际双显卡设备上稳定使用了一段时间；曾在一次游戏直播时发生系统卡死，但尚未确认与此补丁有关。旧版已在 generation 38 登录成功，`nvidia-smi` 的进程列表能看到 `umbriel` 使用 NVIDIA 显存；`systemctl --user show umbriel.service -p Environment` 在 `nvidia-compositor` 特化中应含两个变量，在普通启动项中只应包含 Intel 渲染设备；日志不应再出现 `Failed to pick primary buffer format`、`Unsupported CPU copy read format` 或每帧重复的 `eglCreateImageKHR` 错误。若黑屏，优先看 `Failed to import source buffer into CPU copy renderer`、`Failed to read pixels`、`Failed to upload CPU copy buffer` 或 `Failed to prepare source buffer for multi-GPU blit`。
 - **录屏边界：** 即使合成移到 NVIDIA，`gpu-screen-recorder` 仍按 eDP-1 连接的 Intel 做 KMS 捕获和 VAAPI 编码，不会自动改用 NVENC；要 NVENC 仍应使用 OBS 加 PipeWire 屏幕捕获。此补丁只改善合成路径。
 - **上游：** wlroots 的 multi-GPU 复制路径见 MR [!4556](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/4556) 与 [!4055](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/4055)；两者仍未合并，且假设 dma-buf 可跨 GPU 导入。NVIDIA 的 dma-buf 限制见 [open-gpu-kernel-modules#243](https://github.com/NVIDIA/open-gpu-kernel-modules/discussions/243)。
 - **移除条件：** wlroots 上游实现可用的跨 GPU CPU copy（或 NVIDIA 驱动支持导入 Intel dma-buf），或不再使用 Umbriel。届时删除补丁、`system.nix` 的 override 与主机 env 文件。
