@@ -12,7 +12,7 @@ A modular NixOS Flake configuration template with multiple users, multiple hosts
 
 ## Host identity and selection
 
-`flake.nix` discovers directories under `hosts/` and carries no concrete username or hostname. Each host owns its identity and static module selection:
+The outputs function in `flake-file.nix` discovers directories under `hosts/` and carries no concrete username or hostname. Each host owns its identity and static module selection:
 
 ```nix
 # hosts/<hostname>/default.nix
@@ -43,7 +43,7 @@ in
 
 `imports` is evaluated before `config`, so module paths use static `let` bindings. Desktop implementations are registered in `modules/desktop/implementations.nix`; a host desktop extension is loaded only when its `default.nix` exists. Headless hosts load neither. See [ARCHITECTURE.md](ARCHITECTURE.md) for the layer boundaries and option rules.
 
-Flake inputs are declared in `inputs.nix` and imported by `flake.nix`. Inputs owned by the application layer, including category-specific package sources and overlays, or by a desktop layer live in an `input.nix` fragment beside that owner, such as `apps/<name>/input.nix` or `modules/desktop/<name>/input.nix`; `inputs.nix` merges these fragments explicitly. Shared infrastructure, the shared compositor source, and general package sources stay in `inputs.nix`. The main directories are:
+Native flakes still require a literal `inputs` attrset in root `flake.nix`, because Nix resolves inputs before evaluating Nix expressions. Root `flake.nix` is generated from the module options in `flake-file.nix` by [flake-file](https://github.com/denful/flake-file); its literal block is a build artifact, not the place to edit declarations. Input ownership stays beside its owner: inputs owned by the application layer, including category-specific package sources and overlays, or by a desktop layer live in an `input.nix` fragment such as `apps/<name>/input.nix` or `modules/desktop/<name>/input.nix`. `inputs.nix` imports those fragments explicitly, and `flake-file.nix` evaluates that merged inventory. Shared infrastructure, the shared compositor source, and general package sources stay in `inputs.nix`. `outputs.nix` evaluates the flake-file module to expose its `write-flake` generator as `packages.x86_64-linux.write-flake` and its freshness check as `checks.x86_64-linux.check-flake-file`, then returns the outputs defined in `flake-file.nix`. After changing flake inputs or metadata, run `nix run .#write-flake`, stage the regenerated `flake.nix`, and run `nix flake lock` when input declarations changed. The `input-declarations` architecture check and `check-flake-file` reject drift. The generator pin and maintenance procedure are recorded in [MAINTENANCE.md](MAINTENANCE.md). The main directories are:
 
 - `hosts/<hostname>/`: machine-specific hardware, identity, and module selection.
 - `definition/`: top-level definition layer with its option checks under `definition/tests/`.
@@ -80,7 +80,7 @@ DMS and Niri runtime files are managed by the applications. Home Manager does no
 
 ## Deploying a new machine
 
-Add a directory under `hosts/<hostname>/` with `default.nix` and the machine's hardware configuration. Declare the username, desktop choice, boot loader, and other device-specific settings in the host configuration. `flake.nix` discovers host directories automatically.
+Add a directory under `hosts/<hostname>/` with `default.nix` and the machine's hardware configuration. Declare the username, desktop choice, boot loader, and other device-specific settings in the host configuration. `flake-file.nix` discovers host directories automatically.
 
 ## Daily use
 

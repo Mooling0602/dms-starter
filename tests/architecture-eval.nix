@@ -87,8 +87,15 @@ let
   rejectedWith = message: system: builtins.any (a: !a.assertion && a.message == message) system.config.assertions;
   rejected = rejectedWith userAssertionMessage;
   graphicalDeviceGroups = [ "input" "video" "render" "uinput" ];
+  declaredInputs = (import ../flake.nix).inputs;
+  fragmentInputs = import ../inputs.nix;
 in
 {
+  input-declarations =
+    if declaredInputs == fragmentInputs then
+      true
+    else
+      throw "flake.nix inputs must match inputs.nix and its owner-local input.nix fragments; run nix run .#write-flake after changing inputs";
   multi-user =
     assert multi.config.users.users.guest.group == "users";
     assert !(builtins.elem "wheel" multi.config.users.users.guest.extraGroups);

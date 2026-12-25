@@ -662,3 +662,21 @@
 - **已知取舍：** `Xft.dpi` 是 X server 级别的资源，所有 X11 客户端都读它，这正是本意（让 X11 应用匹配所选参考显示器的合成器缩放）；Wayland 原生应用不受影响。生成的 Niri 输出块会读取各显示器的显式缩放，缺省时回退到 `my.displayScale`，不再保留单独的 KDL 缩放声明。`Xft.dpi` 跟随 `provide.my.x11Monitor` 所命名的绑定；没有设置参考显示器时回退到 `my.displayScale`。X11 仍只有一份会话级 DPI 资源，因此缩放不同的显示器无法得到各自独立的 X11 DPI。dms 桌面层读的是运行时管理的 niri 配置，没有这条 spawn 钩子，切回该层后 X resources 不会自动加载。
 - **移除条件：** nixpkgs 的 `wpsoffice-cn` 自带可用的输入法接线（上游补上 `QT_IM_MODULE`，或改成自己能选中插件）时，可以去掉对应 wrapper；如果 niri 或 xwayland-satellite 将来自己加载 X resources，可以删掉 `niri-config.kdl` 里的 `spawn-at-startup` 与 `niri.nix` 的 `@XRDB@` 占位符。`my.displayScale` 在没有其它使用者后可以一并移除。
 - **复查方法：** `xrdb -query | grep Xft.dpi` 应返回 `Xft.dpi: 144`（本机没有 xrdb，可用 `nix shell nixpkgs#xorg.xrdb` 临时取用）；`grep -a QT_IM_MODULE /nix/store/*-wpsoffice-cn-*/bin/wps` 应命中 wrapper；启动 WPS 后界面字号应与 Dolphin、Kate 等原生应用相当，切换 fcitx5 能输入中文且候选窗出现。若 `Xft.dpi` 为空，先确认 niri 配置里那条 `spawn-at-startup` 是否通过 `niri validate`，以及 X server 是否已经启动。
+
+### flake-file 生成字面量 flake.nix
+
+- **位置：** `flake-file.nix`、`inputs.nix`、`outputs.nix`、根目录生成的 `flake.nix`、`flake.lock` 中的 `flake-file` 条目、`outputs.nix` 暴露的 `write-flake` 包与检查，以及 `tests/architecture-eval.nix` 中的 `input-declarations` 检查。
+- **原因：** 原生 flake 要求 `inputs` 在求值 Nix 表达式之前就是字面量 attrset。Nix 2.35.6 会拒绝 `inputs = import ./inputs.nix` 并报 `error: expected a set but got a thunk`，模块系统也无法自行注册 flake 输入。手工把合并后的清单复制进根目录 `flake.nix` 会让同一份声明出现两个来源。所有者局部 `input.nix` 片段继续保留，因为输入归属应跟随使用它的层。
+- **当前处理：** `flake-file.nix` 是非 flake-parts 的 flake-file 模块。它设置 `inputs = import ./inputs.nix`，保留原有的主机发现，并定义 flake 的 `outputs` 函数。`outputs.nix` 用该模块对 `inputs.flake-file.flakeModules.flake` 求值，只将 flake-file 的 `write-flake` 生成器暴露为 `packages.x86_64-linux.write-flake`，将 `check-flake-file` 暴露为 `checks.x86_64-linux.check-flake-file`，随后返回原有输出。它不暴露 flake-file 的 `write-inputs` 命令，因为该命令会覆盖权威的 `inputs.nix` 清单。根目录 `flake.nix` 是包含全部 19 个输入（18 个配置输入加 `flake-file`）的生成静态文件，不能手工编辑。生成器及其 lock 条目只用于重新生成和校验，不进入构建出的 NixOS 系统。编辑输入声明或 flake 元数据后，暂存源文件，运行 `nix run .#write-flake`，暂存重新生成的根目录 `flake.nix`；输入发生变化时运行 `nix flake lock`。架构的 `input-declarations` 检查与 flake-file 的 `check-flake-file` 都会拒绝漂移。
+- **上游：** [Nix 手册：flake inputs](https://nix.dev/manual/nix/2.35/command-ref/new-cli/nix3-flake#flake-inputs)；[NixOS/nix#15132](https://github.com/NixOS/nix/pull/15132) 曾提议允许非平凡输入表达式，但未合并即关闭。[flake-file v0.8.0](https://github.com/denful/flake-file/releases/tag/v0.8.0) 由 `inputs.nix` 中的 `flake-file.url = "github:denful/flake-file/v0.8.0"` 与 `flake.lock` 中的 tag commit 共同固定。非 flake-parts 集成方式遵循上游[传统 flake 迁移指南](https://github.com/denful/flake-file/blob/v0.8.0/docs/src/content/docs/tutorials/migrate-traditional-flake.mdx)。
+- **移除条件：** 如果原生 Nix 支持输入表达式，且当前 NixOS 工具链仍能按预期求值与锁定配置，则移除生成器。也可以用另一个能保留显式所有者局部声明、静态根目录 `flake.nix` 与防漂移检查的确定性生成器替代 flake-file。若不再需要所有者局部输入片段，先删除这些片段与 `inputs.nix`，再移除本记录。
+- **复查方法：** 暂存修改过的输入声明或 flake 元数据后运行：
+
+  ```sh
+  nix run .#write-flake
+  nix build --no-link .#checks.x86_64-linux.check-flake-file
+  nix-instantiate --eval --strict --expr '(import ./flake.nix).inputs == (import ./inputs.nix)'
+  nix flake metadata --no-write-lock-file
+  ```
+
+  校验与元数据命令必须成功，比较必须输出 `true`；在生成文件已是最新时，`write-flake` 必须保持根目录 `flake.nix` 不变。`tests/architecture-eval.nix` 的 `input-declarations` 用例也必须通过。

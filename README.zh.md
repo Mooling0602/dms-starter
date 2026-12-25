@@ -12,7 +12,7 @@
 
 ## 主机身份与选择
 
-`flake.nix` 通过枚举 `hosts/` 下的目录发现主机，不包含具体用户名或主机名。每台主机声明自己的身份和静态模块选择：
+`flake-file.nix` 的输出函数通过枚举 `hosts/` 下的目录发现主机，不包含具体用户名或主机名。每台主机声明自己的身份和静态模块选择：
 
 ```nix
 # hosts/<hostname>/default.nix
@@ -43,7 +43,7 @@ in
 
 `imports` 的求值早于 `config`，因此模块路径使用静态 `let` 绑定。桌面实现在 `modules/desktop/implementations.nix` 注册；主机桌面扩展仅在其 `default.nix` 存在时加载。无显示模式下两者均不加载。层边界和选项规则见 [ARCHITECTURE.zh.md](ARCHITECTURE.zh.md)。
 
-Flake 输入声明位于 `inputs.nix`，由 `flake.nix` 导入。应用层拥有的输入（包括类别专属软件源与 overlay）以及桌面层专属输入，放在所有者旁的 `input.nix` 片段中，例如 `apps/<name>/input.nix` 或 `modules/desktop/<name>/input.nix`；`inputs.nix` 显式合并这些片段。共享基础设施、共享合成器软件源与通用软件源保留在 `inputs.nix`。主要目录：
+原生 flakes 仍然要求在根目录 `flake.nix` 中写出字面量 `inputs` attrset，因为 Nix 会在求值 Nix 表达式之前解析输入。根目录 `flake.nix` 由 [flake-file](https://github.com/denful/flake-file) 根据 `flake-file.nix` 的模块选项生成，其中的字面量块是生成产物，不是手工编辑声明的位置。输入归属仍然就近声明：应用层拥有的输入（包括类别专属软件源与 overlay）以及桌面层专属输入，放在所有者旁的 `input.nix` 片段中，例如 `apps/<name>/input.nix` 或 `modules/desktop/<name>/input.nix`。`inputs.nix` 显式导入并合并这些片段，`flake-file.nix` 求值这份合并后的清单。共享基础设施、共享合成器软件源与通用软件源保留在 `inputs.nix`。`outputs.nix` 对 flake-file 模块求值，将 `write-flake` 生成器暴露为 `packages.x86_64-linux.write-flake`，将生成文件校验暴露为 `checks.x86_64-linux.check-flake-file`，随后返回 `flake-file.nix` 定义的输出。更改 flake 输入或 flake 元数据后，运行 `nix run .#write-flake`、暂存重新生成的 `flake.nix`，并在输入声明发生变化时运行 `nix flake lock`。`input-declarations` 架构检查与 `check-flake-file` 都会拒绝漂移。生成器版本与维护流程记录在 [MAINTENANCE.zh.md](MAINTENANCE.zh.md)。主要目录：
 
 - `hosts/<hostname>/`：机器相关的硬件、身份和模块选择。
 - `definition/`：顶层定义层，选项校验位于 `definition/tests/`。
@@ -80,7 +80,7 @@ DMS 和 Niri 的运行时文件由应用自己管理。Home Manager 不挂载 `~
 
 ## 部署新机器
 
-在 `hosts/<hostname>/` 下添加 `default.nix` 和该机器的硬件配置，并在主机配置中声明用户名、桌面选择、引导器及其他设备专属设置。`flake.nix` 会自动发现主机目录。
+在 `hosts/<hostname>/` 下添加 `default.nix` 和该机器的硬件配置，并在主机配置中声明用户名、桌面选择、引导器及其他设备专属设置。`flake-file.nix` 会自动发现主机目录。
 
 ## 日常使用
 

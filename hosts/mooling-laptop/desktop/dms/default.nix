@@ -18,7 +18,7 @@ let
       if [ -f /etc/niri/config.kdl ]; then
         config_file=/etc/niri/config.kdl
       else
-        config_file=${lib.escapeShellArg "${lib.getDoc niri}/share/doc/niri/default-config.kdl"}
+        config_file=${lib.escapeShellArg "${lib.getOutput "doc" niri}/share/doc/niri/default-config.kdl"}
       fi
     fi
     wrapper="$XDG_RUNTIME_DIR/laptop-dms-niri-config.kdl"

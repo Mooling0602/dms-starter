@@ -23,8 +23,8 @@ die() {
   exit 1
 }
 
-# Match flake.nix's enumeration rule: hosts/<name>/ must be a directory
-# containing default.nix. Without default.nix, the flake produces no
+# Match the host enumeration rule in flake-file.nix: hosts/<name>/ must be a
+# directory containing default.nix. Without default.nix, the flake produces no
 # nixosConfiguration for that host, so it is not valid here either.
 available_hosts() {
   local d

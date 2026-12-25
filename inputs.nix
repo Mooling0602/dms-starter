@@ -1,10 +1,13 @@
-# Flake inputs imported by flake.nix.
-# Inputs owned by an application or desktop layer live in input.nix fragments
-# and are merged explicitly below. Shared infrastructure, general package
-# sources, and inputs used across layers remain here.
+# Flake input declaration inventory, evaluated by flake-file.nix to generate
+# the literal root flake.nix and compared with its inputs by the architecture
+# evaluation test. Inputs owned by an application or desktop layer live in
+# input.nix fragments and are merged explicitly below. Shared infrastructure,
+# general package sources, and inputs used across layers remain here.
 
 let
   sharedInputs = {
+    # Generates the literal root flake.nix from module options.
+    flake-file.url = "github:denful/flake-file/v0.8.0";
     # Use zstd tarball, see more in NixOS/nixpkgs#535272
     nixpkgs.url = "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst";
     niri = {

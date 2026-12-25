@@ -6,7 +6,7 @@
 
 ## 实现进度
 
-截至 2026-12-22，以下状态针对 `refactor!` 工作树中尚未提交的改动。本文其余部分描述目标，不代表所有目标已经完成或经过运行验证。
+截至 2026-12-25，以下状态针对 `refactor!` 分支及其待提交的后续改动。本文其余部分描述目标，不代表所有目标已经完成或经过运行验证。
 
 ### 已完成的代码调整
 
@@ -19,13 +19,14 @@
 - 无显示模式已接入主机与共享模块，避免启用相关图形配置；原 DMS 桌面配置自动恢复模块已移除，独立备份脚本与现有快照保留。
 - 已新增 `apps/` 并迁移共享应用、定制打包和多个应用专属覆盖；用户专属包清单与完整归属边界尚未全部整理完毕。
 - `xembed-sni-proxy` 已由 DMS 与 Noctalia 桌面层挂载；Noctalia 的模板载荷与 WPS 外部脚本已迁入 `assets/` 和 `scripts/optional/`。
+- 原生 flakes 仍然要求 `inputs` attrset 保持字面量。根目录 `flake.nix` 由 flake-file 根据 `flake-file.nix` 中的模块生成，该模块导入 `inputs.nix` 中显式合并的清单。所有者局部 `input.nix` 片段仍留在使用方旁边。`outputs.nix` 对 flake-file 模块求值，在保留主机发现与 `nixosConfigurations` 输出的同时暴露 `write-flake` 生成器与 `check-flake-file`。架构求值测试与生成文件校验会拒绝漂移。
 
 ### 验证情况与剩余工作
 
-- 架构求值测试覆盖多用户、显式权限、无显示模式、时区和标识符校验。完整的显示协议与 Noctalia 系统求值会触发部分包构建，本轮未完成复核；求值通过也不等于构建或运行通过。
-- 尚未构建重构配置、切换系统或验证实际桌面运行；DMS 和 KDE 的实际运行也尚未验证。这些工作暂缓，不因本文更新而恢复。
+- 标识符、架构、显示协议、笔记本合成器 GPU 和 Noctalia 离线求值测试全部通过。它们覆盖多用户、显式权限、无显示模式、时区、显示协议接线、笔记本 GPU wrapper、Noctalia 组合以及输入声明一致性。flake-file 的 `check-flake-file` derivation 也已通过，验证根目录的生成文件保持最新。求值通过本身不等于运行通过。
+- `mooling-laptop` 的系统 toplevel 已在未激活且不生成持久 result 链接的情况下完成构建。重构配置尚未切换为运行系统，也未作为桌面会话运行；DMS 与 KDE 的实际运行行为仍待验证。
 - `AGENTS.md` 只保留编码规则，项目事实已迁入 `CONTEXT.md`；文档统一为英文正文加 `.zh.md` 中文翻译，`AGENTS.md` 与 `CONTEXT.md` 不提供翻译。应用归属仍见下方待定问题；多用户权限策略已由 `my.admins` 与 `my.inputAccessUsers` 定义。
-- 重构分支已变基到包含 zram、earlyoom 与 smartd 通知冲突修复的主线；这些配置已在主线运行，重构后的组合已通过离线求值，尚未验证实际运行。
+- 重构分支已变基到包含 zram、earlyoom 与 smartd 通知冲突修复的主线；这些配置已在主线运行。重构工作树已通过离线主机求值、求值测试与无激活构建，运行时行为仍待验证。
 
 ## 设计目标
 
@@ -149,7 +150,7 @@
 - 职责：在这里定义主机的硬件、网络、外设等物理级信息。
 - 交叉引用：该层可提供的声明：User Layer（用户层）、Desktop Layer（桌面层，别名 desktopLayer）、System Layer（系统层）、Home Layer 以及其他未来扩展。
 - 声明位置：用户层声明可由 `hosts/<host>/users/<username>.nix` 提供；桌面层的设备差异放在 `hosts/<host>/desktop/<name>/`。
-- 实现约束：目录名即 `my.hostname`，由 `flake.nix` 枚举 `hosts/` 目录注入，不手工注册；模块选择用 `let` 绑定，不能用 `config.my.*`。
+- 实现约束：目录名即 `my.hostname`，由 `flake-file.nix` 枚举 `hosts/` 目录注入，不手工注册；模块选择用 `let` 绑定，不能用 `config.my.*`。
 
 ### 系统层 System Layer
 
@@ -180,7 +181,7 @@
 - 模块路径：`modules/desktop/`。
 - 职责：定义最终面向用户的图形化桌面环境效果和体验。该层提供的两个子层各自声明所使用的显示协议。
 - 交叉引用：该层可提供的声明：System Layer（系统层）、Home Layer；该层需要提供的子层：LoginManager Layer（登录管理器层）、Compositor Layer（显示合成器层）。
-- 实现约束：桌面专属的 Home Manager 配置通过 `home-manager.sharedModules` 挂载；实现入口断言 `my.desktopLayer == baseNameOf ./`；`definition/default.nix` 用 `provide.my.desktopImplementationLoaded` 兜底断言至少加载一个桌面实现；切换桌面时修改主机顶部的 `let` 绑定，选择已注册的实现和存在时的主机扩展。桌面层专属的 flake input 放在 `modules/desktop/<name>/input.nix`，由顶层 `inputs.nix` 显式合并，不做隐式扫描。
+- 实现约束：桌面专属的 Home Manager 配置通过 `home-manager.sharedModules` 挂载；实现入口断言 `my.desktopLayer == baseNameOf ./`；`definition/default.nix` 用 `provide.my.desktopImplementationLoaded` 兜底断言至少加载一个桌面实现；切换桌面时修改主机顶部的 `let` 绑定，选择已注册的实现和存在时的主机扩展。桌面层专属的 flake input 放在 `modules/desktop/<name>/input.nix`，由顶层 `inputs.nix` 显式合并，不做隐式扫描。由于原生 flake 要求输入是字面量 attrset，根目录 `flake.nix` 由 flake-file 根据这份清单生成，架构求值测试与 `check-flake-file` 会拒绝漂移。
 
 ### 登录管理器层 LoginManager Layer / config.my.loginManager
 
@@ -215,7 +216,7 @@
 - 模块路径：`apps/`。
 - 职责：配置来自 nixpkgs 或外部的 nix flake 应用程序模块，并为 Home Layer 和用户层、系统层提供安装。
 - 交叉引用：实际由上游决定，除非有特殊的自定义配置覆盖或改造，在这种情况下，该层可提供的声明：System Layer（系统层）、Home Layer。
-- 实现约束：只做安装与配置，不承载桌面或用户偏好；同一个应用只在一个层里声明归属。应用模块属于可选模块，必须通过 `utils/optional_import.nix` 中的 `optionalImports` 导入，该辅助函数保留存在的路径，跳过缺失路径并发出警告；不得直接导入应用模块。仅供单个应用或应用类别使用的 flake input（包括类别专属软件源与 overlay）放在 `apps/<name>/input.nix`，由顶层 `inputs.nix` 显式合并，不做隐式扫描。共享基础设施与通用软件源保留在顶层 `inputs.nix`。系统级基础软件包继续由系统层的 `modules/system/packages.nix` 管理，共享 Home 包清单不再重复声明那里的软件包。
+- 实现约束：只做安装与配置，不承载桌面或用户偏好；同一个应用只在一个层里声明归属。应用模块属于可选模块，必须通过 `utils/optional_import.nix` 中的 `optionalImports` 导入，该辅助函数保留存在的路径，跳过缺失路径并发出警告；不得直接导入应用模块。仅供单个应用或应用类别使用的 flake input（包括类别专属软件源与 overlay）放在 `apps/<name>/input.nix`，由顶层 `inputs.nix` 显式合并，不做隐式扫描。原生 flakes 要求 `flake.nix` 使用字面量 attrset，根目录 `flake.nix` 由 flake-file 根据这份清单生成，并由架构求值测试与 `check-flake-file` 检查。共享基础设施与通用软件源保留在顶层 `inputs.nix`。系统级基础软件包继续由系统层的 `modules/system/packages.nix` 管理，共享 Home 包清单不再重复声明那里的软件包。
 
 ## 交叉引用矩阵
 
@@ -235,10 +236,10 @@
 
 ## 接线机制
 
-- Flake 输入集中在顶层 `inputs.nix`，其中显式合并所有者目录内的 `apps/<name>/input.nix` 与 `modules/desktop/<name>/input.nix` 片段。Nix 在模块求值前解析输入，因此模块不能自行注册输入。
+- 原生 flakes 要求输入使用字面量 attrset，因此根目录 `flake.nix` 由 flake-file 根据 `flake-file.nix` 与 `inputs.nix` 生成；更改输入或 flake 元数据后运行 `nix run .#write-flake` 重新生成。顶层 `inputs.nix` 显式合并所有者目录内的 `apps/<name>/input.nix` 与 `modules/desktop/<name>/input.nix` 片段；架构求值测试与 `check-flake-file` 会拒绝漂移。Nix 在模块求值前解析输入，因此模块不能自行注册输入。`flake-file` 通过 `flakeModules.flake` 集成，`outputs.nix` 暴露它的 `write-flake` 生成器与检查，不引入 flake-parts。
 - 系统级声明：机器层用 `imports` 导入目标层的系统模块。
 - Home 级声明：`modules/core.nix` 的 `home-manager.users.<name>.imports` 负责桌面无关的部分；桌面层与合成器层用 `home-manager.sharedModules` 挂载自己的 Home 模块。
-- 参数注入：`flake.nix` 通过 `specialArgs` 注入 `hostname` 与 `inputs`；`modules/core.nix` 通过 `home-manager.extraSpecialArgs` 注入 `hostname`、`fileManager`、`locale`、`noDisplay`、`x11DisplayScale`、`solarLocation` 等；每个受管用户各自通过 `_module.args.username` 注入用户名。
+- 参数注入：`flake-file.nix` 中的输出函数通过 `specialArgs` 注入 `hostname` 与 `inputs`；`modules/core.nix` 通过 `home-manager.extraSpecialArgs` 注入 `hostname`、`fileManager`、`locale`、`noDisplay`、`x11DisplayScale`、`solarLocation` 等；每个受管用户各自通过 `_module.args.username` 注入用户名。
 - 静态求值：`imports` 早于 `config`，所有层与子层的选择都用静态导入加 `mkIf`，不用 `config.my.*` 拼路径。
 - 禁止跨层泄漏：桌面专属的 Home Manager 模块与激活步骤不能写进 `modules/core.nix`，否则切换桌面后仍会生效。
 
