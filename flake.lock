@@ -154,11 +154,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797689885,
-        "narHash": "sha256-OjPImEUtJBQP0aDUSDqnFd43mKJgE4TfpScGMqDcfgQ=",
+        "lastModified": 1798280109,
+        "narHash": "sha256-4IGwVKfgDVXkjYe/G/XEF8LV5XS6VMXhTJ4NjMSJPao=",
         "owner": "Mooling0602",
         "repo": "deepseek-harness-linux",
-        "rev": "228759af88099bbd47948ff3cf5a63c266953216",
+        "rev": "88418d107d79e2da3e8d5d3853e64278272a400b",
         "type": "github"
       },
       "original": {
