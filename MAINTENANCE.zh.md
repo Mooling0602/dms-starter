@@ -108,29 +108,6 @@
   nix build --impure --no-link --print-out-paths --expr '(builtins.getFlake (toString ./.)).inputs.ely-office.packages.x86_64-linux.default'
   ```
 
-### VTK 9.5 的 pegtl 模块改名门控写反
-
-- **位置：** `overlays/vtk-pegtl-gate.nix` 的 `vtk_9_5` 覆盖（`postPatch`）。
-- **影响：** nixpkgs 输入更新到 `nixos-26.11pre1089111.6510408d147d` 后，整个 `nixos-system-*` 闭包无法构建。该 rev 含上游提交 `a1a2b117f5`（PR #571724），它把 `VTK::pegtl` 模块改名为 `VTK::vtkpegtl`（避开 openusd ≥ 26.05 经 `VTK::IOUSD` 导出的同名 CMake target），但 `pkgs/development/libraries/vtk/generic.nix` 中两处门控方向不一致：`postPatch` 用 `lib.versionOlder version "9.6"` 触发改名，而 `VTK_MODULE_USE_EXTERNAL_VTK_${if lib.versionAtLeast version "9.6" then "vtkpegtl" else "pegtl"}` 仍按旧名拼 flag。在 `vtk 9.5.2` 上模块被改名为 `VTK::vtkpegtl`，外部依赖开关却仍是 `VTK_MODULE_USE_EXTERNAL_VTK_pegtl=FALSE`，导致改名后的模块匹配不上该 flag、转而查找系统 PEGTL，而派生中根本没有 pegtl 路径，configure 以 `Could not find the PEGTL external dependency` 失败。
-- **传播路径：** `vtk` → `opencv-4.13.0`（经 `opencv4Full`）→ `python3.14-face-recognition` → `howdy` → `system-path`、`pam.d`、`etc`、`activate`、`system-units` 等 23 个派生连锁失败。
-- **当前处理：** 覆盖 `vtk_9_5`，把 `postPatch` 的门控改为 `prev.lib.versionAtLeast oldAttrs.version "9.6"`，与 `generic.nix` 中 flag 所在分支一致（9.5.x 不做改名）。只改 `vtk_9_5` 即可：`all-packages.nix` 中 `vtk` 是 `vtk_9_5` 的别名，下游 `opencv` 经 `opencv4Full` 同样取自该属性，实测覆盖后 `vtk` 与 `opencv` 的派生同步变化。修补后 VTK 输出为 `/nix/store/xb92f3v6a3f92xcxv6vba3i6mbnqnbmm-vtk-9.5.2`，在 `cache.nixos.org` 返回 `200`，因此不会触发本地 VTK 编译。
-- **上游：** 修复为 NixOS/nixpkgs 提交 [`00718d4899`](https://github.com/NixOS/nixpkgs/commit/00718d4899)（"vtk: apply the pegtl module rename to 9.6, not 9.5"，PR [#572295](https://github.com/NixOS/nixpkgs/pull/572295)，2026-10-10 合并），仅改 `versionOlder` 为 `versionAtLeast`。引入缺陷的提交为 [`a1a2b117f5`](https://github.com/NixOS/nixpkgs/commit/a1a2b117f5)（PR [#571724](https://github.com/NixOS/nixpkgs/pull/571724)）。
-- **移除条件：** `flake.lock` 中的 `nixpkgs` 前进到包含 `00718d4899` 的 rev。该输入为 `tarball` 类型，锁定在 `nixpkgs_2` 节点（`flake.lock` 内另有 github 类型的 `nixpkgs` 与 `nixpkgs-stable` 节点，均非本仓库使用）；`channels.nixos.org/nixos-unstable/git-revision` 目前仍指向 `6510408d147d`，故 `nix flake update` 在 channel 推进前无效。
-- **复查方法：** 直接检查当前配置所用 nixpkgs 中的门控方向：
-
-  ```fish
-  set nixpkgs (nix eval --raw --impure --expr '(builtins.getFlake (toString ./.)).nixosConfigurations.mooling-laptop.pkgs.path')
-  grep -n 'postPatch = lib.optionalString' $nixpkgs/pkgs/development/libraries/vtk/generic.nix
-  ```
-
-  输出含 `versionOlder version "9.6"` 表示修复尚未到位，含 `versionAtLeast version "9.6"` 则可移除。确认后删除 `overlays/vtk-pegtl-gate.nix` 与 `overlays/default.nix` 中的对应条目，再运行：
-
-  ```fish
-  nix build .#nixosConfigurations.mooling-laptop.config.system.build.toplevel --no-link
-  ```
-
-  构建成功即完成移除。
-
 ### `dlib` 的 `build-cores.patch` 失配（Python 3.14 / dlib 20.0.1）
 
 - **位置：** `overlays/python-fixes.nix` 的 `pythonPackagesExtensions` 覆盖 + `patches/dlib-build-cores.patch`。
@@ -182,6 +159,17 @@
 
 ## 已解除的临时构建绕过
 
+### OBS 的 NVENC 和 Quick Sync 覆盖
+
+- **已移除：** `modules/optional/obs.nix` 使用默认 OBS 包及已配置的插件。原版 OBS 33.0.3 的 NVENC 探测程序已包含 `/run/opengl-driver/lib`，在本机返回 `nvenc_supported=true`（[nixpkgs#382666](https://github.com/NixOS/nixpkgs/issues/382666)）。
+- **Quick Sync：** `hosts/mooling-laptop/gpu.nix` 提供 `vpl-gpu-rt`。未设置 `ONEVPL_SEARCH_PATH` 时，oneVPL 硬件会话创建成功。要验证录制，可运行 `env -u ONEVPL_SEARCH_PATH obs` 并用 Quick Sync 短录一段。若再次出现 `MFX_ERR_NOT_FOUND`，可尝试仅为 OBS 的启动器设置默认值 `${vpl-gpu-rt}/lib`，无需重编 OBS。
+
+### VTK 9.5 的 PEGTL 模块改名
+
+- **原处理：** `vtk_9_5` 覆盖替换了 `postPatch`，仅在 VTK 9.6 及以上版本对 PEGTL 模块改名。
+- **解除原因：** 锁定的 Nixpkgs 已包含[上游修复](https://github.com/NixOS/nixpkgs/commit/00718d4899)。在 VTK 9.5.2 上，旧覆盖将 `postPatch` 清空，导致构建时没有按 HDF5 2.3.0 的要求把 `HDF5_IS_PARALLEL` 替换为 `HDF5_PROVIDES_PARALLEL`，CMake 配置失败。
+- **验证：** 运行 `nix eval --raw .#nixosConfigurations.mooling-laptop.pkgs.vtk_9_5.postPatch` 检查 HDF5 变量替换，再运行 `nix build --no-link .#nixosConfigurations.mooling-laptop.config.system.build.toplevel` 验证整机构建。
+
 ### `face-recognition-models` 的 Python 3.14 `pkg_resources` 兼容性
 
 - **原处理：** 在 `flake.nix` 的 `pythonPackagesExtensions` 覆盖中，将 `pkg_resources.resource_filename` 替换为 `importlib.resources.files`。
@@ -224,25 +212,6 @@
   ```
 
   若功能已上游化，删除此 `overrideAttrs`，构建系统后在图形会话中切换 DMS 主题验证。
-
-### `obs-studio` 的 NVENC/QSV 硬件编码修复
-
-- **位置：** `overlays/obs-nvenc-qsv.nix`（`obs-studio` `overrideAttrs` 追加 `postFixup`）。
-- **包管理方式：** OBS 本体与插件由 Home Manager 的 `programs.obs-studio` 模块管理（`modules/optional/obs.nix`，按 [NixOS Wiki](https://wiki.nixos.org/wiki/OBS_Studio) 推荐结构）；模块未指定 `package`，经 `useGlobalPkgs` 自动拾取本 overlay 的产物，故此覆盖对模块安装的 OBS 同样生效。
-- **影响：** OBS 31+ 用独立子进程 `bin/obs-nvenc-test` 探测 NVENC 能力，但 Nixpkgs 只对 `lib/*.so` 执行 `addDriverRunpath`，测试进程的 RUNPATH 不含 `/run/opengl-driver/lib`，无法 dlopen `libnvidia-encode.so.1`，日志报 `Test process failed: nvenc_lib`，UI 中 NVENC 编码器全部消失。同时 `obs-qsv11` 依赖的 oneVPL 分发器找不到 GPU 运行时（`libmfx-gen`），选 QuickSync 编码器时报 `Failed to initialize MFX (MFX_ERR_NOT_FOUND)`。
-- **当前处理：**
-  1. 对 `bin/.obs-nvenc-test-wrapped` 追加 `addDriverRunpath`，使 NVENC 探测进程能找到 NVIDIA 驱动编码库；
-  2. 为 `bin/obs` 包装器设置 `ONEVPL_SEARCH_PATH=${vpl-gpu-rt}/lib`（Alder Lake iGPU 的 oneVPL 运行时，Gen12+），恢复 QuickSync。
-- **上游：** NixOS/nixpkgs issue https://github.com/NixOS/nixpkgs/issues/382666 （NVENC 部分，OBS 31 起复现，仍未修复）。
-- **移除条件：** Nixpkgs 的 `obs-studio` 对 `bin/obs-nvenc-test`（及任何新探测二进制）执行了 `addDriverRunpath` 或等效处理，且 oneVPL 运行时可被分发器自动发现（例如包内自带 `vpl-gpu-rt` 依赖）。
-- **复查方法：** 更新 nixpkgs 后运行：
-
-  ```fish
-  obs-nvenc-test | head -3    # 应输出 nvenc_supported=true
-  grep -o ONEVPL_SEARCH_PATH.* "$(command -v obs)"
-  ```
-
-  若前者成立且后者为空但 OBS 内 QuickSync 编码器可用，即可删除此覆盖并重建验证。
 
 ## 配置例外与兼容层
 

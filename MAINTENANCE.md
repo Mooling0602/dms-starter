@@ -108,29 +108,6 @@ This document records configuration that depends on upstream fixes, external pat
   nix build --impure --no-link --print-out-paths --expr '(builtins.getFlake (toString ./.)).inputs.ely-office.packages.x86_64-linux.default'
   ```
 
-### VTK 9.5 pegtl module rename gate is inverted
-
-- **Location:** The `vtk_9_5` override (`postPatch`) in `overlays/vtk-pegtl-gate.nix`.
-- **Impact:** Updating the Nixpkgs input to `nixos-26.11pre1089111.6510408d147d` broke the whole `nixos-system-*` closure. That revision contains upstream commit `a1a2b117f5` (PR #571724), which renames module `VTK::pegtl` to `VTK::vtkpegtl` to avoid a CMake target collision with `VTK::IOUSD` in openusd 26.05 and newer. Two gates in `pkgs/development/libraries/vtk/generic.nix` disagree: `postPatch` renames when `lib.versionOlder version "9.6"`, while `VTK_MODULE_USE_EXTERNAL_VTK_${if lib.versionAtLeast version "9.6" then "vtkpegtl" else "pegtl"}` still uses the old name. On vtk 9.5.2 the module becomes `VTK::vtkpegtl`, but the external-dependency flag remains `VTK_MODULE_USE_EXTERNAL_VTK_pegtl=FALSE`. The renamed module misses that flag, looks for system PEGTL, finds no PEGTL path in the derivation, and configure fails with `Could not find the PEGTL external dependency`.
-- **Propagation:** `vtk` -> `opencv-4.13.0` (through `opencv4Full`) -> `python3.14-face-recognition` -> `howdy` -> 23 derivations including `system-path`, `pam.d`, `etc`, `activate`, and `system-units` fail in sequence.
-- **Current handling:** Override `vtk_9_5` and change the `postPatch` gate to `prev.lib.versionAtLeast oldAttrs.version "9.6"`, matching the branch that constructs the flag in `generic.nix`; 9.5.x no longer renames. Changing only `vtk_9_5` is sufficient: `vtk` in `all-packages.nix` is an alias for `vtk_9_5`, and downstream `opencv` through `opencv4Full` uses the same attribute. Testing showed that overriding it changes both the `vtk` and `opencv` derivations. The patched VTK output `/nix/store/xb92f3v6a3f92xcxv6vba3i6mbnqnbmm-vtk-9.5.2` returns `200` from `cache.nixos.org`, so it does not trigger a local VTK build.
-- **Upstream:** Fixed by NixOS/nixpkgs commit [`00718d4899`](https://github.com/NixOS/nixpkgs/commit/00718d4899), "vtk: apply the pegtl module rename to 9.6, not 9.5", PR [#572295](https://github.com/NixOS/nixpkgs/pull/572295), merged 2026-10-10. It only changes `versionOlder` to `versionAtLeast`. The introducing commit is [`a1a2b117f5`](https://github.com/NixOS/nixpkgs/commit/a1a2b117f5), PR [#571724](https://github.com/NixOS/nixpkgs/pull/571724).
-- **Removal condition:** The `nixpkgs` input in `flake.lock` advances to a revision containing `00718d4899`. This input is a `tarball` locked at node `nixpkgs_2`; `flake.lock` also has GitHub-type `nixpkgs` and `nixpkgs-stable` nodes that this repository does not use. `channels.nixos.org/nixos-unstable/git-revision` still points at `6510408d147d`, so `nix flake update` cannot advance it until the channel moves.
-- **Verification:** Inspect the gate direction in the Nixpkgs used by the current configuration:
-
-  ```fish
-  set nixpkgs (nix eval --raw --impure --expr '(builtins.getFlake (toString ./.)).nixosConfigurations.mooling-laptop.pkgs.path')
-  grep -n 'postPatch = lib.optionalString' $nixpkgs/pkgs/development/libraries/vtk/generic.nix
-  ```
-
-  Output containing `versionOlder version "9.6"` means the fix is not present; `versionAtLeast version "9.6"` means it is. After confirming, delete `overlays/vtk-pegtl-gate.nix` and its entry in `overlays/default.nix`, then run:
-
-  ```fish
-  nix build .#nixosConfigurations.mooling-laptop.config.system.build.toplevel --no-link
-  ```
-
-  A successful build completes the removal.
-
 ### `dlib` `build-cores.patch` mismatch on Python 3.14 and dlib 20.0.1
 
 - **Location:** The `pythonPackagesExtensions` override in `overlays/python-fixes.nix` plus `patches/dlib-build-cores.patch`.
@@ -182,6 +159,17 @@ This document records configuration that depends on upstream fixes, external pat
 
 ## Removed temporary build workarounds
 
+### OBS NVENC and Quick Sync override
+
+- **Removed:** `modules/optional/obs.nix` uses the default OBS package with the configured plugins. The stock OBS 33.0.3 NVENC probe already includes `/run/opengl-driver/lib` and reports `nvenc_supported=true` on this laptop ([nixpkgs#382666](https://github.com/NixOS/nixpkgs/issues/382666)).
+- **Quick Sync:** `hosts/mooling-laptop/gpu.nix` supplies `vpl-gpu-rt`. A hardware oneVPL session opened without `ONEVPL_SEARCH_PATH`. To verify recording, run `env -u ONEVPL_SEARCH_PATH obs` and record a short clip with Quick Sync. If `MFX_ERR_NOT_FOUND` returns, test an OBS-only launcher that defaults the variable to `${vpl-gpu-rt}/lib` instead of rebuilding OBS.
+
+### VTK 9.5 PEGTL module rename
+
+- **Previous handling:** The `vtk_9_5` overlay replaced `postPatch` to limit the PEGTL module rename to VTK 9.6 and later.
+- **Reason removed:** The pinned Nixpkgs already includes [the upstream fix](https://github.com/NixOS/nixpkgs/commit/00718d4899). On VTK 9.5.2 the overlay cleared `postPatch`, dropping the substitution of `HDF5_PROVIDES_PARALLEL` for `HDF5_IS_PARALLEL` required by HDF5 2.3.0. CMake then failed during configuration.
+- **Verification:** Run `nix eval --raw .#nixosConfigurations.mooling-laptop.pkgs.vtk_9_5.postPatch` to check the HDF5 substitution, then `nix build --no-link .#nixosConfigurations.mooling-laptop.config.system.build.toplevel` to verify the full system.
+
 ### `face-recognition-models` compatibility with Python 3.14 `pkg_resources`
 
 - **Previous handling:** Replaced `pkg_resources.resource_filename` with `importlib.resources.files` in the `pythonPackagesExtensions` override in `flake.nix`.
@@ -224,25 +212,6 @@ This document records configuration that depends on upstream fixes, external pat
   ```
 
   If the feature is upstreamed, remove this `overrideAttrs`, build the system, and switch DMS themes in a graphical session to verify.
-
-### NVENC and QSV hardware encoding fixes for `obs-studio`
-
-- **Location:** `overlays/obs-nvenc-qsv.nix`, an `obs-studio` `overrideAttrs` appending `postFixup`.
-- **Package management:** OBS and plugins are managed by Home Manager's `programs.obs-studio` module (`modules/optional/obs.nix`, using the layout recommended by the [NixOS Wiki](https://wiki.nixos.org/wiki/OBS_Studio)). The module omits `package`, so `useGlobalPkgs` selects the overlay output and this override applies to the installed OBS.
-- **Impact:** OBS 31+ probes NVENC in the separate `bin/obs-nvenc-test` process, but Nixpkgs runs `addDriverRunpath` only on `lib/*.so`. The test process's RUNPATH omits `/run/opengl-driver/lib`, so it cannot dlopen `libnvidia-encode.so.1`. Logs report `Test process failed: nvenc_lib` and every NVENC encoder disappears from the UI. Separately, the oneVPL dispatcher used by `obs-qsv11` cannot find the GPU runtime `libmfx-gen`, so QuickSync reports `Failed to initialize MFX (MFX_ERR_NOT_FOUND)`.
-- **Current handling:**
-  1. Add `addDriverRunpath` to `bin/.obs-nvenc-test-wrapped` so the NVENC probe finds the NVIDIA encoding library.
-  2. Set `ONEVPL_SEARCH_PATH=${vpl-gpu-rt}/lib` in the `bin/obs` wrapper for Alder Lake's Gen12+ oneVPL runtime, restoring QuickSync.
-- **Upstream:** NixOS/nixpkgs issue <https://github.com/NixOS/nixpkgs/issues/382666> covers NVENC, reproduced since OBS 31 and still unfixed.
-- **Removal condition:** Nixpkgs `obs-studio` applies `addDriverRunpath` or an equivalent fix to `bin/obs-nvenc-test` and any new probe binaries, and the dispatcher finds the oneVPL runtime automatically, for example through a bundled `vpl-gpu-rt` dependency.
-- **Verification:** After updating Nixpkgs, run:
-
-  ```fish
-  obs-nvenc-test | head -3    # should report nvenc_supported=true
-  grep -o ONEVPL_SEARCH_PATH.* "$(command -v obs)"
-  ```
-
-  If the first check succeeds and QuickSync works in OBS even when the second is empty, remove the override and rebuild to verify.
 
 ## Configuration exceptions and compatibility layers
 

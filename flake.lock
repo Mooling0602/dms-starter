@@ -525,11 +525,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798424180,
-        "narHash": "sha256-srINXKVO6YAtzq05WFRsmI7y9XakTpHkTTwTmuzzyS4=",
+        "lastModified": 1798444674,
+        "narHash": "sha256-Gv6nvM9KH9cacrniBj6MaQEy2VkSk9848DMCwZ04qYE=",
         "owner": "Mooling0602",
         "repo": "nix-packages",
-        "rev": "1361a8b1ed0178e1ee9e7f6d72c18793a1e91ea0",
+        "rev": "7da06157e460ebc5149aaf4fc1090c0539f42215",
         "type": "github"
       },
       "original": {
