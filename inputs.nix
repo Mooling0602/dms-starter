@@ -27,6 +27,7 @@ let
   # Application and desktop layer input fragments.
   inputFragmentPaths = [
     ./apps/aagl/input.nix
+    ./apps/axolotl-launcher/input.nix
     ./apps/codex-desktop/input.nix
     ./apps/deepseek-harness/input.nix
     ./apps/dw-proton/input.nix

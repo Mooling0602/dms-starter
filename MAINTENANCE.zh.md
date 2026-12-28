@@ -476,11 +476,12 @@
 - **移除条件：** Noctalia 提供内置的窗口规则编辑器（或插件市场出现等价插件），即可删掉这个覆盖；届时应优先用上游图形编辑器写同一份 `custom.kdl`。
 - **复查方法：** `nix build .#nixosConfigurations.vmware.config.system.build.toplevel` 后 `strace -f -e trace=execve -s 400 "$(command -v nirimod)" --help 2>&1 | grep nirimod-wrapped`，参数列表应含 `--config=/home/<user>/.config/niri/custom.kdl` 且**不含**引号；`nirimod --version` 应为 `NiriMod 0.5.0`。图形侧保存后跑 `./scripts/backup.sh niri-custom-snapshot mooling` 再 `git diff`，应只出现新增的节点而注释仍在；`ls -l ~/.config/niri/config.kdl` 应仍是 store 符号链接、内容未被改写。
 
-### Umbriel 和 DeepSeek Harness 二进制缓存
+### 上游二进制缓存
 
 - **Umbriel：** `modules/desktop/noctalia/input.nix` 跟踪[缓存构建成功后才更新的分支](https://github.com/noctalia-dev/umbriel/blob/cachix/docs/user/installation.md#binary-cache)。会话仍由 Nixpkgs 的 NixOS 模块管理。`modules/desktop/noctalia/compositor/umbriel/system.nix` 默认选择上游合成器和配套门户，仅在使用该合成器时添加 `noctalia.cachix.org` 及其公钥。需要补丁的笔记本仍使用基于 Nixpkgs 的两个包。
 - **DeepSeek Harness：** `apps/deepseek-harness/input.nix` 与 `modules/system/nix.nix` 为 Git 版 CLI 和桌面版使用 `mooling.cachix.org` 的[发布缓存](https://github.com/Mooling0602/deepseek-harness-linux/blob/0.4.0-rc.1-2/package/nix/README_zh_CN.md#可选的二进制缓存)。每种架构仅最近一次成功固定的版本保证不被回收。更新锁定版本后，部署前应确认发布包已缓存。
-- **原因：** 保留两个输入各自锁定的 Nixpkgs。即使版本号相同，跟随系统 Nixpkgs 也可能改变 Store 路径。独立锁定可能需要额外下载运行时依赖。启用缓存的主机在整个 Nix 守护进程范围内信任相应公钥，并非仅对上述包生效。
+- **Axolotl Launcher：** [官方 flake](https://github.com/Axolotl-Launcher/Axolotl/blob/v1.11.6/flake.nix) 需要子模块，且缓存可能落后于 `main`，因此 `apps/axolotl-launcher/input.nix` 使用 Git 发行标签。图形主机通过 `modules/system/nix.nix` 启用 `axlmc.cachix.org` 及其公钥。更换标签前，先在[官方缓存清单](https://github.com/Axolotl-Launcher/Axolotl-Cachix#readme)核对发行提交和目标架构。重新生成根 flake 并更新锁文件后，用 `nix path-info --store https://axlmc.cachix.org --sigs "$(nix eval --raw .#nixosConfigurations.mooling-laptop.pkgs.axolotl-launcher.outPath)"` 检查签名。
+- **原因：** 保留各输入自己锁定的 Nixpkgs。即使版本号相同，跟随系统 Nixpkgs 也可能改变 Store 路径。独立锁定可能需要额外下载运行时依赖。启用缓存的主机在整个 Nix 守护进程范围内信任相应公钥，并非仅对上述包生效。
 - **移除条件：** 缓存停用或不再可信时，同时删除其地址和公钥。Umbriel 可移除输入及包默认值，恢复 Nixpkgs 二进制包。DeepSeek Harness 不再需要匹配发布缓存时，可重新评估是否跟随系统 Nixpkgs。
 - **复查方法：** 在使用上游 Umbriel 的主机上，用 `programs.umbriel.package` 和 `portalPackage` 求值所得输出路径执行 `nix path-info --store https://noctalia.cachix.org --sigs <compositor-path> <portal-path>`。对 DeepSeek Harness，用主机的包输出路径执行 `nix path-info --store https://mooling.cachix.org --sigs <dsh-path> <dsh-desktop-path>`。检查各自的 Cachix 签名。
 

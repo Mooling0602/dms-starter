@@ -4,6 +4,7 @@ final: prev:
 
 {
   inherit (inputs.llm-agents.packages.${final.stdenv.hostPlatform.system}) pi opencode opencode-desktop;
+  axolotl-launcher = inputs.axolotl-launcher.packages.${final.stdenv.hostPlatform.system}.default;
   zen-browser = inputs.zen-browser.packages.${final.stdenv.hostPlatform.system}.default;
   # The package is named deepseek-harness in Mooling0602/nix-packages;
   # the binary it produces is dsh.
@@ -12,7 +13,6 @@ final: prev:
   qoder = inputs.nix-packages.packages.${final.stdenv.hostPlatform.system}.qoder;
   qoder-ide = inputs.nix-packages.packages.${final.stdenv.hostPlatform.system}.qoder-ide;
   clawd-on-desk = inputs.nix-packages.packages.${final.stdenv.hostPlatform.system}.clawd-on-desk;
-  axolotl-launcher-bin = inputs.nix-packages.packages.${final.stdenv.hostPlatform.system}.axolotl-launcher-bin;
   pebble-mail = inputs.nix-packages.packages.${final.stdenv.hostPlatform.system}.pebble-mail;
   openfic = inputs.nix-packages.packages.${final.stdenv.hostPlatform.system}.openfic;
   elyterminal = inputs.nix-packages.packages.${final.stdenv.hostPlatform.system}.elyterminal;

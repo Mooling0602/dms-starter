@@ -90,7 +90,7 @@ Both graphical hosts install Clash Nyanpasu and start `elaina-nyanpasu-service`.
 
 Add a directory under `hosts/<hostname>/` with `default.nix` and the machine's hardware configuration. Declare the username, desktop choice, boot loader, and other device-specific settings in the host configuration. `flake-file.nix` discovers host directories automatically.
 
-The Git CLI and desktop packages for DeepSeek Harness use the `mooling` Cachix cache. Hosts using unpatched upstream Umbriel also enable the `noctalia` cache for the compositor and portal. Both inputs retain their own Nixpkgs pins. On first deployment, the new daemon settings are not active yet. To avoid a local build, review the cache keys in [the maintenance guide](MAINTENANCE.md#umbriel-and-deepseek-harness-binary-caches) and pass the relevant `extra-substituters` and `extra-trusted-public-keys` to the initial build if you trust the operators.
+DeepSeek Harness uses the `mooling` Cachix cache for its Git CLI and desktop packages. Graphical hosts enable `axlmc` for Axolotl Launcher. Hosts using unpatched upstream Umbriel also enable `noctalia` for the compositor and portal. Each input retains its own Nixpkgs pin. New daemon settings only take effect after activation. To avoid a local build when adding a cache, review the keys in [the maintenance guide](MAINTENANCE.md#upstream-binary-caches) and pass the relevant `extra-substituters` and `extra-trusted-public-keys` to the initial build if you trust the operators.
 
 ## Daily use
 

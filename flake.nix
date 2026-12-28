@@ -10,6 +10,7 @@
       url = "github:ezKEa/aagl-gtk-on-nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    axolotl-launcher.url = "git+https://github.com/Axolotl-Launcher/Axolotl?ref=refs/tags/v1.11.6&shallow=1";
     codex-desktop = {
       url = "github:ilysenko/codex-desktop-linux";
       inputs.nixpkgs.follows = "nixpkgs";

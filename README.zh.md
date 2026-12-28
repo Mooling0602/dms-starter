@@ -90,7 +90,7 @@ Home Manager 声明 DMS 的 Niri 入口配置 `~/.config/niri/config.kdl` 和生
 
 在 `hosts/<hostname>/` 下添加 `default.nix` 和该机器的硬件配置，并在主机配置中声明用户名、桌面选择、引导器及其他设备专属设置。`flake-file.nix` 会自动发现主机目录。
 
-DeepSeek Harness 的 Git 版 CLI 和桌面版使用 `mooling` Cachix 缓存。使用未打补丁的上游 Umbriel 的主机还会启用 `noctalia` 缓存，用于合成器和门户。两个输入都保留各自锁定的 Nixpkgs。首次部署时新守护进程配置尚未生效。为避免本地编译，请先按[维护说明](MAINTENANCE.zh.md#umbriel-和-deepseek-harness-二进制缓存)核对缓存公钥，确认信任维护者后，将相应的 `extra-substituters` 和 `extra-trusted-public-keys` 传给首次构建命令。
+DeepSeek Harness 的 Git 版 CLI 和桌面版使用 `mooling` Cachix 缓存。图形主机为 Axolotl Launcher 启用 `axlmc` 缓存。使用未打补丁的上游 Umbriel 的主机还会启用 `noctalia` 缓存，用于合成器和门户。各输入保留自己锁定的 Nixpkgs。新的守护进程配置在系统激活后才生效。新增缓存时，为避免首次构建回退到本地编译，请先按[维护说明](MAINTENANCE.zh.md#上游二进制缓存)核对缓存公钥，确认信任维护者后，将相应的 `extra-substituters` 和 `extra-trusted-public-keys` 传给首次构建命令。
 
 ## 日常使用
 

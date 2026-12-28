@@ -38,7 +38,7 @@
     discord # Gaming social media
     bilibili # Bilibili video platform
     haruna # video player
-    axolotl-launcher-bin # Minecraft Launcher
+    axolotl-launcher # Minecraft Launcher
     pebble-mail # Email client
     openfic # AI Novel workspace
     elyterminal # GPU-rendered terminal
