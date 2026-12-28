@@ -26,7 +26,6 @@
     kdePackages.ark # Zipped file explorer
     # Used by Mooling0602/mooling-skills (request_sudo.md).
     kdePackages.ksshaskpass
-    kdePackages.plasma-browser-integration # Seems useless, but just keep it
     kdePackages.gwenview # KDE Image viewer
     kdePackages.filelight # KDE storage size analyzer
     kdePackages.krdc # KDE remote desktop client for vnc and rdp protocols
