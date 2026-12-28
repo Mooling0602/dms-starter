@@ -185,7 +185,7 @@ Noctalia renders Umbriel colors through a custom `user.umbriel-colors` template 
 
 ## XEmbed tray proxy
 
-`modules/optional/xembed-sni-proxy.nix` runs `xembedsniproxy` from Plasma Workspace to bridge XEmbed tray icons into StatusNotifierItem. It is imported by the DMS and Noctalia desktop Home Manager modules.
+`modules/optional/xembed-sni-proxy.nix` runs `xembedsniproxy` for the DMS and Noctalia Home Manager modules. `modules/optional/xembed-sni-proxy/package.nix` builds only the proxy from the pinned Plasma Workspace source. The adjacent `CMakeLists.txt` uses the upstream proxy subdirectory without installing Plasma's startup files. This keeps the XEmbed patch out of `kdePackages.plasma-workspace`, which also supplies Dolphin's application menu.
 
 The upstream 32x32 override-redirect XEmbed container is hidden with `_NET_WM_WINDOW_OPACITY=0`. Compositors that do not apply that property to unmanaged XWayland surfaces show a black square. `patches/plasma-workspace-xembed-sni-proxy-bounding-shape.patch` clears the container's X11 bounding shape while keeping the window mapped for compositing and click handling. Details and removal conditions are in [MAINTENANCE.md](MAINTENANCE.md).
 

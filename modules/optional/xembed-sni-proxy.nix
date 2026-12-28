@@ -12,16 +12,8 @@
 # icon as a StatusNotifierItem, which the Noctalia bar (or the DMS bar) shows
 # like any native tray item.
 #
-# The binary comes from plasma-workspace, where Plasma ships the very same
-# bridge. nixpkgs has no standalone xembed-sni-proxy package, and its
-# snixembed bridges the other direction (StatusNotifierItem to XEmbed, for
-# X11 window managers). Only this one executable runs here, and the rest of
-# the plasma-workspace closure is already in the system closure anyway.
-#
-# The patched plasma-workspace clips the proxy's 32x32 XEmbed container from
-# presentation. Some XWayland compositors ignore the container's
-# _NET_WM_WINDOW_OPACITY property and otherwise show this container as a black
-# square that can cover the bar.
+# Build only the proxy so the black square fix does not change the cached
+# Plasma Workspace package used by Dolphin and other KDE applications.
 #
 # Known limits: an XEmbed icon is a small pixmap, so it keeps its original
 # 22 to 24 pixel size and looks soft on a HiDPI output, and the application's
@@ -31,7 +23,7 @@
 # the tray.
 
 let
-  xembedsniproxy = "${pkgs.kdePackages.plasma-workspace}/bin/xembedsniproxy";
+  proxy = pkgs.callPackage ./xembed-sni-proxy/package.nix { };
 in
 {
   systemd.user.services.xembed-sni-proxy = {
@@ -46,7 +38,7 @@ in
     };
     Service = {
       Type = "simple";
-      ExecStart = xembedsniproxy;
+      ExecStart = "${proxy}/bin/xembedsniproxy";
       Restart = "on-failure";
       RestartSec = 2;
     };

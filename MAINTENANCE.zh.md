@@ -547,12 +547,13 @@
 ### Wine 应用的托盘图标经 XEmbed 桥接进入系统托盘
 
 - **位置：** `modules/optional/xembed-sni-proxy.nix`（由 DMS 与 Noctalia 桌面层导入）。
-- **影响：** Wine 程序调用 `Shell_NotifyIcon` 只能把托盘图标放进 XEmbed 系统托盘，而 niri 不提供托盘宿主：无人认领 X 服务器上的 `_NET_SYSTEM_TRAY_S0` 选择时，图标窗口会变成独立的 Xwayland 窗口在布局里漂浮。该单元运行 plasma-workspace 自带的 `xembedsniproxy`，由它认领选择、让应用把图标嵌入进去，再把每个图标转成 StatusNotifierItem，Noctalia（或 DMS）的托盘即可像原生托盘项一样显示。nixpkgs 没有独立的 `xembed-sni-proxy` 包，其 `snixembed` 是反方向（StatusNotifierItem 转 XEmbed，服务 X11 窗口管理器），因此二进制取自 `plasma-workspace`；该闭包本就在系统闭包内，不新增下载。
+- **影响：** Niri 不提供 XEmbed 托盘宿主。无人认领 `_NET_SYSTEM_TRAY_S0` 时，Wine 托盘图标可能变成独立的 Xwayland 浮动窗口。`xembedsniproxy` 认领该选择，并把图标转换成 Noctalia 或 DMS 能显示的 StatusNotifierItem。`snixembed` 的桥接方向相反。
+- **构建范围：** `modules/optional/xembed-sni-proxy/package.nix` 只从 `kdePackages.plasma-workspace` 取源码和版本。相邻的 `CMakeLists.txt` 构建[上游代理目标](https://invent.kde.org/plasma/plasma-workspace/-/blob/v6.8.4/xembed-sni-proxy/CMakeLists.txt)，只安装可执行文件，由 Home Manager 负责启动。如果给整个工作区打补丁，即使只需要 Dolphin 的应用菜单，也无法复用原版工作区的二进制缓存。
 - **相关提交：** `e5462e1`（`feat(tray): bridge XEmbed tray icons into the StatusNotifierItem tray`）。
 - **已知取舍：** XEmbed 图标是小位图，保持原始 22 到 24 像素尺寸，在 HiDPI 输出上偏软；应用托盘的右键菜单仍是 Xwayland 窗口，niri 会把它当作普通窗口显示在指针附近，而不是弹出菜单。代理启动前已在运行的应用需要重启，图标才会移入托盘。
-- **黑块副作用：** `xembedsniproxy` 为每个图标创建并映射一个 32×32 的黑色 override-redirect X11 容器，原设计用 `_NET_WM_WINDOW_OPACITY=0` 隐藏它。Umbriel 的未管理 XWayland 路径不应用该属性，容器会出现在屏幕顶部等位置并遮住 Noctalia Bar。本地补丁在代理构造容器时把 X11 bounding shape 清空，只裁掉这个容器的显示；容器仍保持 mapped，子窗口仍可由 Composite 离屏读取，input shape 与点击处理不变。补丁位于 `patches/plasma-workspace-xembed-sni-proxy-bounding-shape.patch`，由 `overlays/plasma-workspace-xembed-sni-proxy.nix` 应用到全局 `plasma-workspace`。
+- **黑块问题：** `xembedsniproxy` 为每个图标映射一个 32×32 的 override-redirect X11 容器。Umbriel 对这类未管理的 XWayland 窗口忽略 `_NET_WM_WINDOW_OPACITY=0`，黑块可能遮住 Noctalia 栏。只有独立代理应用 `patches/plasma-workspace-xembed-sni-proxy-bounding-shape.patch`。补丁清空容器的 bounding shape，保留窗口映射，供 Composite 离屏读取，同时保留点击处理。
 - **上游：** <https://invent.kde.org/plasma/plasma-workspace/-/blob/master/xembed-sni-proxy/sniproxy.cpp>。上游仍使用 `_NET_WM_WINDOW_OPACITY`，未针对未管理 override-redirect 窗口提供 bounding shape 规避。
-- **移除条件：** nixpkgs 提供独立的 `xembed-sni-proxy` 包，或不再使用需要托盘图标的 X11/Wine 应用；若所有目标合成器都正确处理 override-redirect 窗口的 `_NET_WM_WINDOW_OPACITY=0`，也可删除该补丁。
+- **移除条件：** 上游修复黑块或所有目标合成器都正确处理透明度属性后，改用原版代理并移除本地构建。如果 Nixpkgs 先提供独立代理包，则只给该包打补丁。不再有 X11 或 Wine 应用需要桥接时，移除该服务。
 - **复查方法：** 重建后 `systemctl --user status xembed-sni-proxy` 应为 active；运行一个带托盘图标的 Wine 应用，`busctl --user get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems` 应出现对应项，图标显示在 Noctalia 栏的托盘里，屏幕上不再出现独立黑块。对 `xembedsniproxy` 的容器窗口执行 `xwininfo -shape -id <id>`，bounding shape extents 应为 `0x0+0+0`；点击托盘图标后菜单或主窗口仍应正常打开。
 
 ### Apollo 串流模块被永久移除
