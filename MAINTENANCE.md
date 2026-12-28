@@ -31,6 +31,13 @@ This document records configuration that depends on upstream fixes, external pat
 
 ## Upstream package-source replacements
 
+### OpenCode CLI and Desktop
+
+- **Location:** `overlays/custom-packages.nix` takes both packages from [Numtide's llm-agents](https://github.com/numtide/llm-agents.nix) so their store paths match the binaries published to `cache.numtide.com`.
+- **Reason:** At version 2.6.7, the official cache lacked both Nixpkgs outputs. Numtide cached both packages, but its binaries cannot substitute for the Nixpkgs builds even at the same version.
+- **Removal condition:** Drop the two OpenCode overrides when the pinned Nixpkgs reliably provides cached builds for both packages. Keep Pi on `llm-agents`.
+- **Verification:** Run `nix build --dry-run .#nixosConfigurations.mooling-laptop.pkgs.{opencode,opencode-desktop}` in Bash on a machine without the outputs and check that neither package requires a local build.
+
 ### Clash Nyanpasu client and privileged service
 
 - **Location:** `apps/clash-nyanpasu/default.nix` imports the [nix-packages module](https://github.com/Mooling0602/nix-packages/blob/1361a8b1ed0178e1ee9e7f6d72c18793a1e91ea0/pkgs/by-name/cl/clash-nyanpasu/modules/nixos.nix) for graphical hosts.

@@ -31,6 +31,13 @@
 
 ## 上游包源替换
 
+### OpenCode 命令行版和桌面版
+
+- **位置：** `overlays/custom-packages.nix` 从 [Numtide 的 llm-agents](https://github.com/numtide/llm-agents.nix) 获取两个包，使其存储路径与 `cache.numtide.com` 发布的二进制包一致。
+- **原因：** 排查 2.6.7 时，官方缓存缺少这两个 Nixpkgs 构建产物。Numtide 虽然缓存了两个包，但即使版本相同，也不能直接替代 Nixpkgs 的构建产物。
+- **移除条件：** 锁定的 Nixpkgs 能稳定命中两个包的缓存后，移除这两项 OpenCode 覆盖。Pi 继续使用 `llm-agents`。
+- **验证：** 在本地没有这两个构建产物的机器上，用 Bash 运行 `nix build --dry-run .#nixosConfigurations.mooling-laptop.pkgs.{opencode,opencode-desktop}`，确认两个包都不需要本地构建。
+
 ### Clash Nyanpasu 客户端和特权服务
 
 - **位置：** `apps/clash-nyanpasu/default.nix` 为图形主机导入 [nix-packages 模块](https://github.com/Mooling0602/nix-packages/blob/1361a8b1ed0178e1ee9e7f6d72c18793a1e91ea0/pkgs/by-name/cl/clash-nyanpasu/modules/nixos.nix)。

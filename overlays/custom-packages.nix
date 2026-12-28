@@ -3,7 +3,7 @@
 final: prev:
 
 {
-  pi = inputs.llm-agents.packages.${final.stdenv.hostPlatform.system}.pi;
+  inherit (inputs.llm-agents.packages.${final.stdenv.hostPlatform.system}) pi opencode opencode-desktop;
   zen-browser = inputs.zen-browser.packages.${final.stdenv.hostPlatform.system}.default;
   # The package is named deepseek-harness in Mooling0602/nix-packages;
   # the binary it produces is dsh.
