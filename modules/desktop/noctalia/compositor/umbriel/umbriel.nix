@@ -2,9 +2,8 @@
 
 # Home Manager module for the Noctalia Umbriel compositor.
 #
-# Umbriel configuration for this desktop. The compositor and the NixOS module
-# come from nixpkgs, which installs the package into systemPackages; this
-# module only installs the user configuration file.
+# The Nixpkgs module installs the selected compositor and portal packages.
+# This module only installs the user configuration files.
 #
 # The installed file is the build-checked copy from system.nix, not the source
 # path: system.nix has already run `umbriel config validate` against the same

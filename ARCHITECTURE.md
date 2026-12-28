@@ -162,7 +162,7 @@ Values supplied by layers use `provide.my.*`. The definition layer currently dec
 - Responsibility: desktop-independent Home Manager integration and shared defaults.
 - Cross-layer references: the Home layer declares the mount point for user modules while remaining independent of any particular user.
 - Structure: `modules/home/default.nix` imports shared defaults, personal modules when present, and host-specific per-user modules.
-- The shared graphical default installs Dolphin and associates it with directories unless `my.fileManager.useCustom` selects another module.
+- The shared graphical default installs Dolphin and Kate. `modules/home/defaults/xdg.nix` owns their MIME associations and the `text/html` Chrome exception; `file-manager.nix` and `text-editor.nix` only install packages. Headless users keep MIME management disabled.
 - Constraints: desktop-specific Home Manager modules are mounted through `home-manager.sharedModules` by the desktop or compositor layer.
 
 ### User layer

@@ -78,9 +78,19 @@ in
 
 Home Manager 声明 DMS 的 Niri 入口配置 `~/.config/niri/config.kdl` 和生成的 `hm.kdl`。DMS 生成并维护其中包含的 `~/.config/niri/dms/*.kdl` 片段。DMS 的初始主题、字体、图标和壁纸状态以可写文件形式写入 `~/.config/dms/config.d/` 和 `~/.local/state/dms/`，之后可在设置窗口中修改。DMS 以 systemd 用户服务运行。
 
+## 从 Clash Verge 切换到 Clash Nyanpasu
+
+两台主机在图形模式下都会安装 Clash Nyanpasu 并启动 `elaina-nyanpasu-service`。只有主机所有者（`my.username`）加入 `nyanpasu` 组。该服务能以 root 身份执行用户数据目录中的内核，因此应将组成员资格视为 root 权限。不适合授予此权限的主机应省略该可选应用的导入。
+
+1. 妥善保存订阅信息。切换系统前，先在 Verge 中关闭 TUN 和系统代理，再退出 Verge。配置不会复制或删除 Verge 的订阅和配置文件。
+2. 切换后注销并重新登录以刷新用户组。用 `id -nG` 和 `systemctl status elaina-nyanpasu-service` 检查组和服务状态。不要在图形界面中安装服务。
+3. 在 Nyanpasu 中导入订阅并选择 Mihomo，再按需开启服务模式和 TUN。沿用手动代理设置前，先核对监听端口。
+
 ## 部署新机器
 
 在 `hosts/<hostname>/` 下添加 `default.nix` 和该机器的硬件配置，并在主机配置中声明用户名、桌面选择、引导器及其他设备专属设置。`flake-file.nix` 会自动发现主机目录。
+
+DeepSeek Harness 的 Git 版 CLI 和桌面版使用 `mooling` Cachix 缓存。使用未打补丁的上游 Umbriel 的主机还会启用 `noctalia` 缓存，用于合成器和门户。两个输入都保留各自锁定的 Nixpkgs。首次部署时新守护进程配置尚未生效。为避免本地编译，请先按[维护说明](MAINTENANCE.zh.md#umbriel-和-deepseek-harness-二进制缓存)核对缓存公钥，确认信任维护者后，将相应的 `extra-substituters` 和 `extra-trusted-public-keys` 传给首次构建命令。
 
 ## 日常使用
 

@@ -64,11 +64,11 @@ in
     ]
     ++ lib.optionals (!noDisplay) (
       [
-        ./clash-verge-fix.nix
+        ./mihomo-bypass.nix
         ../../modules/system/polkit.nix
         desktopModules.${desktop}
       ]
-      ++ optionalImports [ ../../apps/clash-verge.nix ]
+      ++ optionalImports [ ../../apps/clash-nyanpasu/default.nix ]
     )
     ++ lib.optionals (!noDisplay && builtins.pathExists hostDesktop) [ hostDesktop ];
 

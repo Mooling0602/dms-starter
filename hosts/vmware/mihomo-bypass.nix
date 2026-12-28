@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 {
   # Mihomo's TUN in auto-route mode inserts policy rules such as
@@ -12,7 +12,7 @@
   # IPv6 resolves through the main table again. Verified: direct IPv6 and DDNS
   # recover while the TUN stays up, and mihomo stop/restart/reload does not
   # remove the rule, it only clears its own 9000-9010 range.
-  systemd.services.clash-verge-ipv6-bypass = {
+  systemd.services.mihomo-ipv6-bypass = lib.mkIf (config.programs.clash-nyanpasu.service.enable or false) {
     description = "Route IPv6 directly, bypassing Mihomo TUN policy routing";
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];

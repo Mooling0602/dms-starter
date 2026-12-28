@@ -22,6 +22,7 @@ let
 in
 {
   niri =
+    assert niri.programs.umbriel.package.drvPath == laptop.pkgs.umbriel.drvPath;
     assert niri.my.laptopCompositorGpu == "intel";
     assert niriNvidia.my.laptopCompositorGpu == "nvidia";
     assert toString (niriHost niri) != toString (niriHost niriNvidia);
@@ -34,6 +35,11 @@ in
     assert dmsHostNvidia.hardware.nvidia.prime.offload.enable;
     true;
   umbriel =
+    assert umbriel.programs.umbriel.package.drvPath != laptop.pkgs.umbriel.drvPath;
+    assert umbriel.programs.umbriel.portalPackage.drvPath == laptop.pkgs.xdg-desktop-portal-umbriel.drvPath;
+    assert !(builtins.elem "https://noctalia.cachix.org" umbriel.nix.settings.extra-substituters);
+    assert umbrielNvidia.programs.umbriel.package.drvPath == umbriel.programs.umbriel.package.drvPath;
+    assert builtins.elem umbriel.programs.umbriel.package umbriel.home-manager.extraSpecialArgs.umbrielConfigFile.nativeBuildInputs;
     assert umbriel.systemd.user.services.umbriel.environment.WLR_RENDER_DRM_DEVICE == "/dev/dri/by-path/pci-0000:00:02.0-render";
     assert !(builtins.hasAttr "WLR_DRM_MGPU_CPU_COPY" umbriel.systemd.user.services.umbriel.environment);
     assert umbrielNvidia.systemd.user.services.umbriel.environment.WLR_RENDER_DRM_DEVICE == "/dev/dri/by-path/pci-0000:01:00.0-render";

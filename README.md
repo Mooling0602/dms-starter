@@ -78,9 +78,19 @@ A host using Noctalia sets `desktop = "noctalia"` and places hardware-specific o
 
 Home Manager declares DMS's Niri entry configuration at `~/.config/niri/config.kdl` and the generated `hm.kdl`. DMS generates and owns the included `~/.config/niri/dms/*.kdl` fragments. Initial DMS theme, font, icon, and wallpaper state is seeded as writable files under `~/.config/dms/config.d/` and `~/.local/state/dms/`, so the settings window can change it afterward. DMS runs as a systemd user service.
 
+## Switching from Clash Verge to Clash Nyanpasu
+
+Both graphical hosts install Clash Nyanpasu and start `elaina-nyanpasu-service`. Only the host owner (`my.username`) joins `nyanpasu`. Treat membership as root access: the service can execute cores from the user's data directory. Omit the optional app import on hosts where this is not appropriate.
+
+1. Save your subscription details privately. Disable TUN and the system proxy in Verge, then quit Verge before switching systems. This configuration does not copy or delete Verge profiles.
+2. After switching, log out and back in to refresh group membership. Check `id -nG` and `systemctl status elaina-nyanpasu-service`. Do not install the service from the GUI.
+3. Import your subscriptions in Nyanpasu, select Mihomo, then enable service mode and TUN as needed. Check the listening port before reusing any manual proxy settings.
+
 ## Deploying a new machine
 
 Add a directory under `hosts/<hostname>/` with `default.nix` and the machine's hardware configuration. Declare the username, desktop choice, boot loader, and other device-specific settings in the host configuration. `flake-file.nix` discovers host directories automatically.
+
+The Git CLI and desktop packages for DeepSeek Harness use the `mooling` Cachix cache. Hosts using unpatched upstream Umbriel also enable the `noctalia` cache for the compositor and portal. Both inputs retain their own Nixpkgs pins. On first deployment, the new daemon settings are not active yet. To avoid a local build, review the cache keys in [the maintenance guide](MAINTENANCE.md#umbriel-and-deepseek-harness-binary-caches) and pass the relevant `extra-substituters` and `extra-trusted-public-keys` to the initial build if you trust the operators.
 
 ## Daily use
 

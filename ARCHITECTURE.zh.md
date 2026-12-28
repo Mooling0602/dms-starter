@@ -166,7 +166,7 @@
 - 职责：是 Home Manager 的集成和二次抽象。
 - 交叉引用：路径下声明 User Layer（用户层），但与其保持独立；User Layer 不是 Home Layer 的子层。
 - 结构：`modules/home/default.nix` 导入 `./defaults/*` 与 `./${username}/*`，`./defaults/` 是共享部分。
-- 共享图形默认安装 Dolphin 并将目录关联到它，除非 `my.fileManager.useCustom` 交由其他模块处理。
+- 共享图形默认安装 Dolphin 和 Kate。`modules/home/defaults/xdg.nix` 统一管理它们的 MIME 关联和 `text/html` 的 Chrome 例外；`file-manager.nix` 与 `text-editor.nix` 只安装软件包。无显示用户不启用 MIME 管理。
 - 实现约束：只放桌面无关的 Home 配置；桌面专属的 Home Manager 模块由桌面层或合成器层通过 `home-manager.sharedModules` 挂载，否则切换桌面后会残留旧桌面的服务与激活步骤。
 
 ### User Layer

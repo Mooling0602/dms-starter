@@ -36,6 +36,7 @@ let
     ./apps/qq/input.nix
     ./apps/zen-browser/input.nix
     ./modules/desktop/dms/input.nix
+    ./modules/desktop/noctalia/input.nix
   ];
 in
 builtins.foldl' (acc: path: acc // (import path)) sharedInputs inputFragmentPaths

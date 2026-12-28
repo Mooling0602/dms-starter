@@ -13,6 +13,7 @@ let
         } ];
       };
       c = system.config;
+      upstream = flake.inputs.umbriel.packages.${system.pkgs.stdenv.hostPlatform.system};
       hm = c.home-manager.users.${c.my.username};
       settings = hm.programs.noctalia.settings;
     in
@@ -20,6 +21,10 @@ let
     assert c.my.solarLocation.longitude == null;
     assert settings.theme.mode == "dark";
     assert c.programs.umbriel.enable == (compositor == "umbriel");
+    assert builtins.elem "https://noctalia.cachix.org" c.nix.settings.extra-substituters == (compositor == "umbriel");
+    assert compositor != "umbriel" || c.programs.umbriel.package.drvPath == upstream.default.drvPath;
+    assert compositor != "umbriel" || c.programs.umbriel.portalPackage.drvPath == upstream.xdg-desktop-portal-umbriel.drvPath;
+    assert compositor != "umbriel" || builtins.elem upstream.default c.home-manager.extraSpecialArgs.umbrielConfigFile.nativeBuildInputs;
     assert c.programs.niri.enable == (compositor == "niri" || loginManager == "dux-greeter");
     assert c.services.displayManager.noctalia-greeter.enable == (loginManager == "noctalia-greeter");
     assert c.services.displayManager.dux-greeter.enable == (loginManager == "dux-greeter");
@@ -35,6 +40,14 @@ let
     assert !(builtins.hasAttr "niri-noctalia/config.kdl" hm.xdg.configFile);
     assert compositor != "niri" || !(builtins.hasAttr "NIRI_CONFIG" c.systemd.user.services.niri.environment);
     assert compositor != "niri" || settings.theme.templates.user.niri-colors.output_path == "$XDG_CONFIG_HOME/niri/noctalia.kdl";
+    assert builtins.elem "zed" settings.theme.templates.community_ids;
+    assert hm.programs.zed-editor.enable;
+    assert hm.programs.zed-editor.userSettings.theme == {
+      mode = "system";
+      light = "Noctalia Light";
+      dark = "Noctalia Dark";
+    };
+    assert hm.programs.zed-editor.userSettings.buffer_font_family == "Maple Mono NF CN";
     assert builtins.hasAttr "umbriel/config.toml" hm.xdg.configFile == (compositor == "umbriel");
     assert builtins.hasAttr "umbriel/outputs.toml" hm.xdg.configFile == (compositor == "umbriel");
     assert builtins.hasAttr "niri-colors" settings.theme.templates.user == (compositor == "niri");

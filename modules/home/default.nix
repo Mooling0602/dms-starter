@@ -24,6 +24,7 @@ in
     ./defaults/theme.nix
     ./defaults/terminal.nix
     ./defaults/file-manager.nix
+    ./defaults/text-editor.nix
     ./defaults/ide.nix
     ./${username}/avatar.nix
   ]);

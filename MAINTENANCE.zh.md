@@ -31,12 +31,13 @@
 
 ## 上游包源替换
 
-### Clash Verge Rev 缺少 AWS-LC 构建依赖
+### Clash Nyanpasu 客户端和特权服务
 
-- **位置：** `overlays/clash-verge-aws-lc.nix`，由 `overlays/default.nix` 导入。
-- **原因：** 锁定的 nixpkgs 中 Clash Verge Rev 2.5.2 使用 `aws-lc-sys`，Rust 构建钩子要求使用系统 AWS-LC，但其未包装包的 `buildInputs` 缺少 `aws-lc`，导致构建失败并阻断系统重建。
-- **处理：** 只为 Clash Verge Rev 的未包装包补充 `aws-lc`，保留原有 OpenSSL 依赖。上游构建失败报告见 [NixOS/nixpkgs#584995](https://github.com/NixOS/nixpkgs/issues/584995)；相同修复已在 [PR #585002](https://github.com/NixOS/nixpkgs/pull/585002) 合并，但当前锁定版本尚未包含。
-- **移除条件：** 锁定的 nixpkgs 已修复该包的 AWS-LC 依赖，且不带本覆盖时包与系统闭包均可成功构建。移除覆盖文件和导入后，运行 `nix build .#nixosConfigurations.mooling-laptop.pkgs.clash-verge-rev --no-link`，再运行 `nix build .#nixosConfigurations.mooling-laptop.config.system.build.toplevel --no-link` 验证。
+- **位置：** `apps/clash-nyanpasu/default.nix` 为图形主机导入 [nix-packages 模块](https://github.com/Mooling0602/nix-packages/blob/1361a8b1ed0178e1ee9e7f6d72c18793a1e91ea0/pkgs/by-name/cl/clash-nyanpasu/modules/nixos.nix)。
+- **原因：** 锁定的 Nixpkgs 缺少配套的 2.0.1 客户端和 systemd 集成。跟踪 [Nixpkgs PR #595008](https://github.com/NixOS/nixpkgs/pull/595008)。特权服务能执行用户提供的内核，因此只允许主机所有者控制。
+- **路由：** 为 TUN 保留宽松的反向路径检查。笔记本的 `mihomo-bypass.nix` 用优先级 8997 和 8998 让局域网和 SSDP 流量走主路由表。VMware 用优先级 8994 防止 DDNS 发布 TUN 的 IPv6 地址。两项旁路都依赖特权服务启用。
+- **移除条件：** Nixpkgs 的客户端和服务支持相同的用户绑定和 TUN 工作流程后，改用 Nixpkgs。分别验证 Mihomo 自动路由下取消旁路后 UPnP 发现或公网 IPv6 检测仍正常，再移除对应规则。
+- **验证：** 在 Bash 中运行 `nix build --no-link .#nixosConfigurations.{mooling-laptop,vmware}.config.system.build.toplevel`。激活后检查 `systemctl status elaina-nyanpasu-service` 和 `id -nG`。开启 TUN 后，在笔记本检查 `ip rule`，在 VMware 检查 `ip -6 rule`。
 
 ### 笔记本的 Niri 开发版：验证 NVIDIA 渲染时的背景模糊
 
@@ -499,18 +500,18 @@
 - **移除条件：** Noctalia 提供内置的窗口规则编辑器（或插件市场出现等价插件），即可删掉这个覆盖；届时应优先用上游图形编辑器写同一份 `custom.kdl`。
 - **复查方法：** `nix build .#nixosConfigurations.vmware.config.system.build.toplevel` 后 `strace -f -e trace=execve -s 400 "$(command -v nirimod)" --help 2>&1 | grep nirimod-wrapped`，参数列表应含 `--config=/home/<user>/.config/niri/custom.kdl` 且**不含**引号；`nirimod --version` 应为 `NiriMod 0.5.0`。图形侧保存后跑 `./scripts/backup.sh niri-custom-snapshot mooling` 再 `git diff`，应只出现新增的节点而注释仍在；`ls -l ~/.config/niri/config.kdl` 应仍是 store 符号链接、内容未被改写。
 
-### Umbriel 直接使用 nixpkgs 的包与 NixOS 模块
+### Umbriel 和 DeepSeek Harness 二进制缓存
 
-- **位置：** `modules/desktop/noctalia/compositor/umbriel/system.nix` 的 `programs.umbriel.enable`；主机包与门户包来自锁定 nixpkgs 的 `pkgs.umbriel` 与 `pkgs.xdg-desktop-portal-umbriel`，不新增 flake input。
-- **影响：** 上游 flake 的 `cachix` 分支缓存只对应它自己锁定的 nixpkgs 提交；若新增 input 并让它跟随本仓库 nixpkgs，推导哈希改变、缓存失效，会触发 C++23 的 `umbriel` 与 `umbrielfx` 本地编译，闭包里还会多一份完整 nixpkgs。锁定 nixpkgs 已经收录这两个包和 `programs.wayland.umbriel` 模块，`cache.nixos.org` 有二进制。
-- **当前处理：** 直接用 nixpkgs 的模块、包与 Home Manager 无关配置：`system.nix` 启用模块并完成会话、门户与 systemd 单元接线，`umbriel.nix` 只通过 `xdg.configFile` 安装配置。代价是版本跟随 nixpkgs（当前 `0-unstable-2026-11-18`），可能落后上游 `main`；trial 阶段可以接受。
-- **上游：** Umbriel 安装文档的 NixOS 一节（<https://github.com/noctalia-dev/umbriel/blob/main/docs/user/installation.md>）与 nixpkgs 模块 `nixos/modules/programs/wayland/umbriel.nix`。
-- **移除条件：** Noctalia 需要版本新于 nixpkgs 的 Umbriel 特性时，改为新增 `github:noctalia-dev/umbriel/cachix` input（不 follows nixpkgs）并切回上游模块；届时恢复 Cachix 的 `extra-substituters` 与公钥。
-- **复查方法：** `nix path-info --store https://cache.nixos.org <config.programs.umbriel.package.outPath>` 应成功；`nix eval ... .config.programs.umbriel.package.version` 应输出 nixpkgs 的版本串；重建日志不应本地编译 `umbriel`。
+- **Umbriel：** `modules/desktop/noctalia/input.nix` 跟踪[缓存构建成功后才更新的分支](https://github.com/noctalia-dev/umbriel/blob/cachix/docs/user/installation.md#binary-cache)。会话仍由 Nixpkgs 的 NixOS 模块管理。`modules/desktop/noctalia/compositor/umbriel/system.nix` 默认选择上游合成器和配套门户，仅在使用该合成器时添加 `noctalia.cachix.org` 及其公钥。需要补丁的笔记本仍使用基于 Nixpkgs 的两个包。
+- **DeepSeek Harness：** `apps/deepseek-harness/input.nix` 与 `modules/system/nix.nix` 为 Git 版 CLI 和桌面版使用 `mooling.cachix.org` 的[发布缓存](https://github.com/Mooling0602/deepseek-harness-linux/blob/0.4.0-rc.1-2/package/nix/README_zh_CN.md#可选的二进制缓存)。每种架构仅最近一次成功固定的版本保证不被回收。更新锁定版本后，部署前应确认发布包已缓存。
+- **原因：** 保留两个输入各自锁定的 Nixpkgs。即使版本号相同，跟随系统 Nixpkgs 也可能改变 Store 路径。独立锁定可能需要额外下载运行时依赖。启用缓存的主机在整个 Nix 守护进程范围内信任相应公钥，并非仅对上述包生效。
+- **移除条件：** 缓存停用或不再可信时，同时删除其地址和公钥。Umbriel 可移除输入及包默认值，恢复 Nixpkgs 二进制包。DeepSeek Harness 不再需要匹配发布缓存时，可重新评估是否跟随系统 Nixpkgs。
+- **复查方法：** 在使用上游 Umbriel 的主机上，用 `programs.umbriel.package` 和 `portalPackage` 求值所得输出路径执行 `nix path-info --store https://noctalia.cachix.org --sigs <compositor-path> <portal-path>`。对 DeepSeek Harness，用主机的包输出路径执行 `nix path-info --store https://mooling.cachix.org --sigs <dsh-path> <dsh-desktop-path>`。检查各自的 Cachix 签名。
 
-### Umbriel 在 NVIDIA 上渲染的 CPU copy 补丁（本机）
+### mooling-laptop 上 Umbriel 使用 NVIDIA 渲染的 CPU copy 补丁
 
-- **位置：** `patches/wlroots-0.20-mgpu-cpu-copy.patch`；`modules/desktop/noctalia/compositor/umbriel/system.nix` 用 `wlroots_0_20.overrideAttrs` 应用补丁，再用 `pkgs.umbriel.override { wlroots_0_20 = ...; }` 生成带补丁的 Umbriel；主机侧 `hosts/mooling-laptop/desktop/noctalia/umbriel/gpu.nix` 设置 `WLR_RENDER_DRM_DEVICE`，且仅在 NVIDIA 模式中添加 `WLR_DRM_MGPU_CPU_COPY=1`。
+- **位置：** `hosts/mooling-laptop/desktop/noctalia/umbriel/gpu.nix` 仅为笔记本的 Umbriel 所依赖的 wlroots 应用 `patches/wlroots-0.20-mgpu-cpu-copy.patch`。两种 GPU 模式共用该包，但只有 NVIDIA 模式设置 `WLR_DRM_MGPU_CPU_COPY=1`。其他主机使用未打补丁的上游 Umbriel 校验配置并启动会话。
+- **范围检查：** 运行 `nix eval --offline --impure --json --expr 'let flake = builtins.getFlake (toString ./.); in map (test: import test { inherit flake; }) [ ./tests/laptop-compositor-gpu-eval.nix ./tests/noctalia-eval.nix ]'`。
 - **原因：** 内屏 `eDP-1` 接在 Intel 卡上。实测 NVIDIA 无法导入 Intel 的 dma-buf，Intel 也无法导入 NVIDIA 的 tiled dma-buf，NVIDIA GBM 又拒绝分配 LINEAR，所以两个方向都没有零拷贝路径。niri 能用 NVIDIA 渲染，是 Smithay 的 `MultiRenderer` 在找不到共同 modifier 时回退到 CPU copy，不是直接跨 GPU 扫描。
 - **补丁内容：** wlroots 0.20.2 的 `wlr_allocator_autocreate` 在开关打开时优先用渲染器的 DRM fd 分配输出缓冲；主 DRM backend 也初始化 mgpu renderer，并额外用 `WLR_RENDER_DRM_DEVICE` 建一个 NVIDIA readback renderer；CPU copy 模式下输出格式集合改用 readback renderer 的 render formats，`drm_surface_blit` 不再尝试让扫描 GPU 导入源缓冲，而是直接用 readback renderer 以 `DRM_FORMAT_ARGB8888` 读回，再用扫描 GPU 的 renderer 上传并 blit；`drm_connector_prepare` 在 CPU copy 模式下跳过扫描 GPU 的 modifier 检查。每个输出缓存 CPU 像素及上传纹理，在损伤信息可靠时只读回和上传损伤矩形，再将完整纹理绘制到轮换的目标缓冲。首次复制、损伤不可用、裁剪缩放、提交失败或重新配置后退回整帧；矩形超过 3 个或损伤面积达到 75% 时也退回整帧。光标仍整帧复制。
 - **代价：** 全屏更新时 2560x1440 每帧约 14.7 MB，60 Hz 约 0.9 GB/s 读加写，165 Hz 约 2.4 GB/s 读加 2.4 GB/s 写；局部更新可降低跨卡读回与上传，但最终目标缓冲仍整帧绘制。读回仍同步发生在合成器提交路径，wlroots GLES2 的读回包含 `glFinish`，可能增加延迟；ARGB8888 路径也会将高于 8 位的色深降到 8 位。这次优化已在实际设备上使用，面积阈值仍只是启发式；若高刷新率或重负载下仍卡顿，优先降到 60 Hz 或减少模糊，异步 PBO 则需要另行设计同步与帧延迟。
@@ -519,7 +520,7 @@
 - **验证：** 新版补丁已构建通过 wlroots、Umbriel 与 `mooling-laptop` 系统闭包；Umbriel 构建测试 91 项通过、71 项跳过。该补丁已在实际双显卡设备上稳定使用了一段时间；曾在一次游戏直播时发生系统卡死，但尚未确认与此补丁有关。旧版已在 generation 38 登录成功，`nvidia-smi` 的进程列表能看到 `umbriel` 使用 NVIDIA 显存；`systemctl --user show umbriel.service -p Environment` 在 `nvidia-compositor` 特化中应含两个变量，在普通启动项中只应包含 Intel 渲染设备；日志不应再出现 `Failed to pick primary buffer format`、`Unsupported CPU copy read format` 或每帧重复的 `eglCreateImageKHR` 错误。若黑屏，优先看 `Failed to import source buffer into CPU copy renderer`、`Failed to read pixels`、`Failed to upload CPU copy buffer` 或 `Failed to prepare source buffer for multi-GPU blit`。
 - **录屏边界：** 即使合成移到 NVIDIA，`gpu-screen-recorder` 仍按 eDP-1 连接的 Intel 做 KMS 捕获和 VAAPI 编码，不会自动改用 NVENC；要 NVENC 仍应使用 OBS 加 PipeWire 屏幕捕获。此补丁只改善合成路径。
 - **上游：** wlroots 的 multi-GPU 复制路径见 MR [!4556](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/4556) 与 [!4055](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/4055)；两者仍未合并，且假设 dma-buf 可跨 GPU 导入。NVIDIA 的 dma-buf 限制见 [open-gpu-kernel-modules#243](https://github.com/NVIDIA/open-gpu-kernel-modules/discussions/243)。
-- **移除条件：** wlroots 上游实现可用的跨 GPU CPU copy（或 NVIDIA 驱动支持导入 Intel dma-buf），或不再使用 Umbriel。届时删除补丁、`system.nix` 的 override 与主机 env 文件。
+- **移除条件：** wlroots 上游实现可用的跨 GPU CPU copy、NVIDIA 驱动支持导入 Intel dma-buf，或笔记本不再使用 Umbriel 时，删除补丁、笔记本配置中的包覆盖和 CPU copy 开关。同步调整范围测试，若仍需选择渲染设备则保留相应配置。
 
 ### Umbriel 配色改用自定义模板而非官方内置模板（Noctalia 层）
 

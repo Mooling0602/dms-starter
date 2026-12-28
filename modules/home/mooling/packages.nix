@@ -22,7 +22,6 @@
     kdePackages.baloo
     kdePackages.baloo-widgets
     kdePackages.ffmpegthumbs
-    kdePackages.kate # KDE text editor
     kdePackages.discover # KDE software store (Flatpak)
     kdePackages.systemsettings # KDE System Settings
     kdePackages.ark # Zipped file explorer

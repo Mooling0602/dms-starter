@@ -1,13 +1,8 @@
-{ config, lib, pkgs, ... }:
+{ config, inputs, lib, pkgs, ... }:
 
 let
-  wlrootsCpuCopy = pkgs.wlroots_0_20.overrideAttrs (old: {
-    patches = (old.patches or [ ]) ++ [
-      ../../../../../patches/wlroots-0.20-mgpu-cpu-copy.patch
-    ];
-  });
-  umbrielCpuCopy = pkgs.umbriel.override { wlroots_0_20 = wlrootsCpuCopy; };
-
+  upstream = inputs.umbriel.packages.${pkgs.stdenv.hostPlatform.system};
+  useUpstream = config.programs.umbriel.package.outPath == upstream.default.outPath;
   monitorNames = builtins.attrNames config.provide.my.displayBindings;
 
   renderOutput = name:
@@ -28,7 +23,7 @@ let
     (lib.concatStringsSep "\n" (map renderOutput monitorNames));
 
   umbrielConfigFile = pkgs.runCommand "umbriel-config.toml" {
-    nativeBuildInputs = [ umbrielCpuCopy ];
+    nativeBuildInputs = [ config.programs.umbriel.package ];
   } ''
     mkdir check
     cp ${./umbriel-config.toml} check/config.toml
@@ -41,8 +36,15 @@ in
 {
   config = lib.mkIf (config.my.compositor == "umbriel") {
     provide.my.compositorDisplayProtocol = "wayland";
-    programs.umbriel.enable = true;
-    programs.umbriel.package = umbrielCpuCopy;
+    programs.umbriel = {
+      enable = true;
+      package = lib.mkDefault upstream.default;
+      portalPackage = lib.mkIf useUpstream (lib.mkDefault upstream.xdg-desktop-portal-umbriel);
+    };
+    nix.settings = lib.mkIf useUpstream {
+      extra-substituters = [ "https://noctalia.cachix.org" ];
+      extra-trusted-public-keys = [ "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4=" ];
+    };
     home-manager.extraSpecialArgs.umbrielConfigFile = umbrielConfigFile;
     home-manager.extraSpecialArgs.umbrielOutputFile = umbrielOutputFile;
     home-manager.sharedModules = [ ./home.nix ];

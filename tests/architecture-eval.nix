@@ -5,6 +5,30 @@
 let
   lib = flake.inputs.nixpkgs.lib;
   base = flake.nixosConfigurations.vmware;
+  laptop = flake.nixosConfigurations.mooling-laptop;
+  withoutNyanpasuService = host: (host.extendModules {
+    modules = [ { programs.clash-nyanpasu.service.enable = lib.mkForce false; } ];
+  }).config;
+  checkNyanpasu = host: bypass:
+    let
+      inherit (host) config;
+      cfg = config.programs.clash-nyanpasu;
+      services = config.systemd.services;
+      disabled = withoutNyanpasuService host;
+    in
+    assert cfg.enable && cfg.service.enable;
+    assert cfg.service.user == config.my.username;
+    assert config.users.groups.nyanpasu.members == [ config.my.username ];
+    assert lib.hasInfix (builtins.unsafeDiscardStringContext "${cfg.package}/bin/nyanpasu-service")
+      services.elaina-nyanpasu-service.serviceConfig.ExecStart;
+    assert config.networking.firewall.checkReversePath == "loose";
+    assert services.${bypass}.wantedBy == [ "multi-user.target" ];
+    assert !(services ? clash-verge) && !(config.security.wrappers ? clash-verge);
+    assert disabled.programs.clash-nyanpasu.enable;
+    assert !(disabled.users.groups ? nyanpasu);
+    assert !(disabled.systemd.services ? elaina-nyanpasu-service);
+    assert !(builtins.hasAttr bypass disabled.systemd.services);
+    true;
   multi = base.extendModules {
     modules = [ { my.userlist = [ "mooling" "guest" ]; } ];
   };
@@ -96,6 +120,16 @@ in
       true
     else
       throw "flake.nix inputs must match inputs.nix and its owner-local input.nix fragments; run nix run .#write-flake after changing inputs";
+  binary-cache-inputs =
+    let
+      dsh = flake.inputs.deepseek-harness-linux.packages.${base.pkgs.stdenv.hostPlatform.system};
+    in
+    assert !(declaredInputs.umbriel ? inputs.nixpkgs.follows);
+    assert !(declaredInputs.deepseek-harness-linux ? inputs.nixpkgs.follows);
+    assert base.pkgs.dsh.drvPath == dsh.deepseek-harness-git.drvPath;
+    assert base.pkgs.dsh-desktop.drvPath == dsh.deepseek-harness-desktop.drvPath;
+    assert builtins.elem "https://mooling.cachix.org" base.config.nix.settings.extra-substituters;
+    true;
   multi-user =
     assert multi.config.users.users.guest.group == "users";
     assert !(builtins.elem "wheel" multi.config.users.users.guest.extraGroups);
@@ -115,6 +149,8 @@ in
     true;
   additional-admin =
     assert builtins.elem "wheel" multiWithAdditionalAdmin.config.users.users.guest.extraGroups;
+    assert multiWithAdditionalAdmin.config.users.groups.nyanpasu.members == [ "mooling" ];
+    assert !(builtins.elem "nyanpasu" multiWithAdditionalAdmin.config.users.users.guest.extraGroups);
     assert builtins.all (group: !(builtins.elem group multiWithAdditionalAdmin.config.users.users.guest.extraGroups)) graphicalDeviceGroups;
     true;
   additional-input-access =
@@ -139,10 +175,23 @@ in
     assert english.config.time.timeZone == headless.config.time.timeZone;
     assert explicitZone.config.time.timeZone == "Europe/London";
     true;
+  nyanpasu-laptop = checkNyanpasu laptop "mihomo-upnp-bypass";
+  nyanpasu-vmware = checkNyanpasu base "mihomo-ipv6-bypass";
+  nyanpasu-absent =
+    let
+      # A host can keep its routing module when the optional app is missing.
+      bare = headless.extendModules {
+        modules = [ ../hosts/mooling-laptop/mihomo-bypass.nix ../hosts/vmware/mihomo-bypass.nix ];
+      };
+    in
+    assert !(bare.config.systemd.services ? mihomo-upnp-bypass);
+    assert !(bare.config.systemd.services ? mihomo-ipv6-bypass);
+    true;
   headless =
     assert !headless.config.provide.my.desktopImplementationLoaded;
     assert !headless.config.programs.firefox.enable;
-    assert !headless.config.programs.clash-verge.enable;
+    assert !(headless.config.programs.clash-nyanpasu.enable or false);
+    assert !(headless.config.systemd.services ? elaina-nyanpasu-service);
     assert !headless.config.i18n.inputMethod.enable;
     assert !headless.config.services.flatpak.enable;
     assert !headless.config.services.pipewire.enable;
@@ -155,5 +204,29 @@ in
     assert headlessUnevaluatedGraphics.config.home-manager.users.mooling.home.username == "mooling";
     assert !headlessUnevaluatedGraphics.config.provide.my.desktopImplementationLoaded;
     assert builtins.isList headlessUnevaluatedGraphics.config.warnings;
+    true;
+  mime-defaults =
+    let
+      user = laptop.config.home-manager.users.mooling;
+      defaults = user.xdg.mimeApps.defaultApplications;
+      customFileManager = (laptop.extendModules {
+        modules = [ { my.fileManager.useCustom = true; } ];
+      }).config.home-manager.users.mooling;
+    in
+    assert user.xdg.mimeApps.enable;
+    assert defaults."inode/directory" == [ "org.kde.dolphin.desktop" ];
+    assert defaults."text/*" == [ "org.kde.kate.desktop" ];
+    assert defaults."text/html" == [ "com.google.Chrome.desktop" ];
+    assert defaults."application/json" == [ "org.kde.kate.desktop" ];
+    assert defaults."application/yaml" == [ "org.kde.kate.desktop" ];
+    assert defaults."application/javascript" == [ "org.kde.kate.desktop" ];
+    assert defaults."application/vnd.dart" == [ "org.kde.kate.desktop" ];
+    assert defaults."text/yaml" == [ "org.kde.kate.desktop" ];
+    assert builtins.any (package: lib.getName package == "kate") user.home.packages;
+    assert !(customFileManager.xdg.mimeApps.defaultApplications ? "inode/directory");
+    assert !(builtins.any (package: lib.getName package == "dolphin") customFileManager.home.packages);
+    assert customFileManager.xdg.mimeApps.enable;
+    assert customFileManager.xdg.mimeApps.defaultApplications."text/html" == [ "com.google.Chrome.desktop" ];
+    assert !headless.config.home-manager.users.mooling.xdg.mimeApps.enable;
     true;
 }

@@ -9,6 +9,7 @@ in
 {
   imports = optionalImports [
     ./terminal.nix
+    ./zed.nix
     ./ui.nix
     ./fcitx-theme-sync.nix
     ./theme-auto.nix
@@ -93,7 +94,8 @@ in
           # once per device, and community_ids only picks which cached ones get
           # rendered. Declaring them keeps a new host on the same set after it
           # has fetched them, but the fetch itself cannot be declared, see
-          # MAINTENANCE.md.
+          # MAINTENANCE.md. The "zed" entry renders the theme selected in
+          # zed.nix.
           community_ids = [
             "claude-code"
             "codex"

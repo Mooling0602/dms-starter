@@ -22,10 +22,7 @@
       url = "github:AvengeMedia/danksearch";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    deepseek-harness-linux = {
-      url = "github:Mooling0602/deepseek-harness-linux";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
+    deepseek-harness-linux.url = "github:Mooling0602/deepseek-harness-linux";
     dgop = {
       url = "github:AvengeMedia/dgop";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -72,6 +69,7 @@
       url = "github:Mooling0602/NvCfg";
       flake = false;
     };
+    umbriel.url = "github:noctalia-dev/umbriel/cachix";
     zen-browser = {
       url = "github:youwen5/zen-browser-flake";
       inputs.nixpkgs.follows = "nixpkgs";
