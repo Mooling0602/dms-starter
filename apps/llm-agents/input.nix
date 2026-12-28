@@ -1,5 +1,5 @@
 # AI tool source input owned by the application layer.
-# overlays/custom-packages.nix exposes pi and reasonix from it.
+# overlays/custom-packages.nix exposes pi from it.
 
 {
   llm-agents = {

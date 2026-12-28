@@ -5,7 +5,6 @@ final: prev:
 {
   pi = inputs.llm-agents.packages.${final.stdenv.hostPlatform.system}.pi;
   zen-browser = inputs.zen-browser.packages.${final.stdenv.hostPlatform.system}.default;
-  reasonix = inputs.llm-agents.packages.${final.stdenv.hostPlatform.system}.reasonix;
   # The package is named deepseek-harness in Mooling0602/nix-packages;
   # the binary it produces is dsh.
   dsh = inputs.deepseek-harness-linux.packages.${final.stdenv.hostPlatform.system}.deepseek-harness-git;

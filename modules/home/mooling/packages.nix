@@ -12,7 +12,6 @@
     pi
     dsh
     opencode
-    reasonix
     rclone
   ] ++ lib.optionals (!noDisplay) (with pkgs; [
     mission-center # GUI system monitor
