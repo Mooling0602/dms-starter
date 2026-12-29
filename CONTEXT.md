@@ -95,6 +95,8 @@ The Git SSH signing configuration uses `~/.config/git/allowed_signers`, installe
 
 Shared SSH client host settings are in `modules/home/defaults/ssh-hosts.nix`, imported by `modules/home/defaults/ssh.nix`, which retains agent and keyring integration. GitHub uses the port 443 endpoint and `~/.ssh/key_<hostname>` by default; a host-specific user module may override a setting, as VMware does for `IdentityFile` with `lib.mkForce`.
 
+NixOS enables Fish. The Home Manager SSH module supplies a Fish startup snippet that selects the user agent when `SSH_AUTH_SOCK` is empty, including SSH logins without forwarding. The keyring loader uses the same `services.ssh-agent.socket` setting. Enroll each key once with `ssh-keyring-store key_<hostname>` while the login keyring is unlocked.
+
 `nix4nvchad` packages Neovim and its runtime dependencies. `nvchad-starter` follows `github:Mooling0602/NvCfg`. This repository keeps only `programs.nvchad.enable` and `extraPackages` in `apps/nvchad/default.nix`.
 
 NvCfg declares the base theme in `lua/chadrc.lua` and lets the XDG portal color scheme choose between light and dark variants. Noctalia's `nvim-palette` user template writes the current `surface` role to `~/.local/state/nvim/desktop-palette.lua`. NvCfg reloads that file on `SIGUSR1`.

@@ -342,7 +342,8 @@
 - **为何不换 `gcr-ssh-agent`：** 理由见上：实测不持久化，而且它已给每个会话多加一个 agent 进程。
 - **上游：** OpenSSH `ssh-add` 的 `SSH_ASKPASS` 与 `SSH_ASKPASS_REQUIRE`；`libsecret` 的 `secret-tool`；nixpkgs 的 `services.gnome.gcr-ssh-agent` 模块。
 - **移除条件：** `gcr-ssh-agent` 或任何 Secret Service 实现（现为 oo7）在 niri 会话里真正把密钥持久化进默认密钥环并在解锁后自动重装，即可删掉这个单元与两个脚本，改为把 `SSH_AUTH_SOCK` 指向该 agent 提供的 socket。
-- **复查方法：** `systemctl --user status ssh-add-keyring` 应为 `inactive (dead)` 且 `status=0/SUCCESS`；`ssh-add -l` 应列出 `key_<host>`；`journalctl --user -u ssh-add-keyring` 不应出现 `no passphrase for`；`secret-tool search --all service ssh-key`（需 `libsecret` 在 PATH）应能看到对应条目。
+- **Fish 登录：** SSH 会话不继承 systemd 用户环境。Fish 由 NixOS 启用，未使用 Home Manager 的 [Fish 集成](https://github.com/nix-community/home-manager/blob/master/modules/misc/ssh-auth-sock.nix)，因此由 `fish/conf.d/ssh-agent-socket.fish` 在 `SSH_AUTH_SOCK` 为空时填入配置的代理套接字。若以后改由 Home Manager 初始化 Fish 且能保留转发的代理，即可移除该片段。
+- **复查方法：** 登记口令后运行 `systemctl --user start ssh-add-keyring`，用 `ssh-add -l` 核对指纹。加载服务是一次性任务，即使跳过密钥也可能成功。用 `journalctl --user -b -u ssh-add-keyring` 查看跳过记录。在未转发代理的新 SSH 会话中，`echo $SSH_AUTH_SOCK` 应指向用户代理。不要通过打印已保存的口令来验证登记结果。
 
 ### 密钥服务改用 oo7 替代 gnome-keyring
 

@@ -343,7 +343,8 @@ This document records configuration that depends on upstream fixes, external pat
 - **Why not switch to `gcr-ssh-agent`:** As above, testing showed it did not persist keys, and it added another agent process per session.
 - **Upstream:** OpenSSH `ssh-add` `SSH_ASKPASS` and `SSH_ASKPASS_REQUIRE`; `libsecret` `secret-tool`; the Nixpkgs `services.gnome.gcr-ssh-agent` module.
 - **Removal condition:** If `gcr-ssh-agent` or another Secret Service implementation, currently oo7, actually persists keys into the default keyring in a Niri session and reloads them automatically after unlock, remove this unit and both scripts and point `SSH_AUTH_SOCK` at that agent's socket.
-- **Verification:** `systemctl --user status ssh-add-keyring` should be `inactive (dead)` with `status=0/SUCCESS`; `ssh-add -l` should list `key_<host>`; `journalctl --user -u ssh-add-keyring` should not contain `no passphrase for`; `secret-tool search --all service ssh-key` with `libsecret` on `PATH` should show the entry.
+- **Fish logins:** SSH sessions do not inherit the systemd user environment. NixOS enables Fish without Home Manager's [Fish integration](https://github.com/nix-community/home-manager/blob/master/modules/misc/ssh-auth-sock.nix), so `fish/conf.d/ssh-agent-socket.fish` fills in an empty `SSH_AUTH_SOCK` from the configured agent socket. Remove the snippet if Home Manager takes over Fish initialization and preserves forwarded agents.
+- **Verification:** After enrollment, run `systemctl --user start ssh-add-keyring` and `ssh-add -l` to check the fingerprint. The loader is a oneshot and can succeed even when a key was skipped. Check `journalctl --user -b -u ssh-add-keyring` for skips. In a fresh SSH session without forwarding, `echo $SSH_AUTH_SOCK` should point to the user agent. Never print the stored passphrase to verify enrollment.
 
 ### Key service moved from gnome-keyring to oo7
 

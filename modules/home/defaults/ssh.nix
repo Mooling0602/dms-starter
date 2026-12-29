@@ -1,9 +1,10 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 
 # Home Manager module for the SSH agent and keyring integration.
 
 let
   libsecret = pkgs.libsecret;
+  agentSocket = config.services.ssh-agent.socket;
 
   # ssh-add only receives the prompt text, never the key it is unlocking, so the
   # key name comes in through the environment from the loop below. A missing
@@ -62,6 +63,14 @@ in
 
   services.ssh-agent.enable = true;
 
+  # Fish is enabled by NixOS, not Home Manager. SSH logins do not inherit
+  # the systemd user environment. Keep any forwarded agent intact.
+  xdg.configFile."fish/conf.d/ssh-agent-socket.fish".text = ''
+    if test -z "$SSH_AUTH_SOCK"; and test -n "$XDG_RUNTIME_DIR"
+      set -gx SSH_AUTH_SOCK "$XDG_RUNTIME_DIR/${agentSocket}"
+    end
+  '';
+
   # The passphrase of each key lives in the login keyring, which PAM unlocks at
   # login. The agent itself stays in memory, so the keys are reloaded into it on
   # every login by the unit below.
@@ -81,7 +90,7 @@ in
     Service = {
       Type = "oneshot";
       # The agent's socket, independent of whatever this unit inherited.
-      Environment = [ "SSH_AUTH_SOCK=%t/ssh-agent" ];
+      Environment = [ "SSH_AUTH_SOCK=%t/${agentSocket}" ];
       ExecStart = "${addKeys}";
     };
     Install.WantedBy = [ "default.target" ];
