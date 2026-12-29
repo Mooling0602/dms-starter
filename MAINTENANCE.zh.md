@@ -40,11 +40,11 @@
 
 ### Clash Nyanpasu 客户端和特权服务
 
-- **位置：** `apps/clash-nyanpasu/default.nix` 为图形主机导入 [nix-packages 模块](https://github.com/Mooling0602/nix-packages/blob/1361a8b1ed0178e1ee9e7f6d72c18793a1e91ea0/pkgs/by-name/cl/clash-nyanpasu/modules/nixos.nix)。
-- **原因：** 锁定的 Nixpkgs 缺少配套的 2.0.1 客户端和 systemd 集成。跟踪 [Nixpkgs PR #595008](https://github.com/NixOS/nixpkgs/pull/595008)。特权服务能执行用户提供的内核，因此只允许主机所有者控制。
+- **位置：** `apps/clash-nyanpasu/default.nix` 将图形主机的 `programs.clash-nyanpasu.package` 设为 [clash-nyanpasu-nightly](https://github.com/Mooling0602/nix-packages/tree/20a2ef5b653823870a400a7ab689af7978fc0d2d/pkgs/by-name/cl/clash-nyanpasu-nightly)。删除该包覆盖即可恢复模块默认的稳定版。
+- **原因：** [缓存工作流](https://github.com/Mooling0602/nix-packages/actions/runs/52435273610)将夜间版客户端和配套服务发布到 `mooling.cachix.org`。特权服务能执行用户提供的内核，因此只允许主机所有者控制。通过 [Nixpkgs PR #595008](https://github.com/NixOS/nixpkgs/pull/595008) 跟踪原生集成进展。
 - **路由：** 为 TUN 保留宽松的反向路径检查。笔记本的 `mihomo-bypass.nix` 用优先级 8997 和 8998 让局域网和 SSDP 流量走主路由表。VMware 用优先级 8994 防止 DDNS 发布 TUN 的 IPv6 地址。两项旁路都依赖特权服务启用。
 - **移除条件：** Nixpkgs 的客户端和服务支持相同的用户绑定和 TUN 工作流程后，改用 Nixpkgs。分别验证 Mihomo 自动路由下取消旁路后 UPnP 发现或公网 IPv6 检测仍正常，再移除对应规则。
-- **验证：** 在 Bash 中运行 `nix build --no-link .#nixosConfigurations.{mooling-laptop,vmware}.config.system.build.toplevel`。激活后检查 `systemctl status elaina-nyanpasu-service` 和 `id -nG`。开启 TUN 后，在笔记本检查 `ip rule`，在 VMware 检查 `ip -6 rule`。
+- **验证：** 更新输入后，用 `nix path-info --store https://mooling.cachix.org --sigs "$(nix eval --raw .#nixosConfigurations.mooling-laptop.config.programs.clash-nyanpasu.package.outPath)"` 核对实际输出路径的缓存签名。在 Bash 中运行 `nix build --no-link .#nixosConfigurations.{mooling-laptop,vmware}.config.system.build.toplevel`。激活后检查 `systemctl status elaina-nyanpasu-service` 和 `id -nG`。开启 TUN 后，在笔记本检查 `ip rule`，在 VMware 检查 `ip -6 rule`。
 
 ### 笔记本的 Niri 开发版：验证 NVIDIA 渲染时的背景模糊
 

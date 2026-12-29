@@ -1,4 +1,4 @@
-{ config, inputs, lib, ... }:
+{ config, inputs, lib, pkgs, ... }:
 
 let
   cfg = config.programs.clash-nyanpasu;
@@ -8,6 +8,7 @@ in
 
   programs.clash-nyanpasu = {
     enable = true;
+    package = inputs.nix-packages.packages.${pkgs.stdenv.hostPlatform.system}.clash-nyanpasu-nightly;
     service = {
       enable = cfg.enable;
       # The root service can execute cores supplied by this user.

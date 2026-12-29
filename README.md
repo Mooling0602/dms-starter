@@ -80,7 +80,9 @@ Home Manager declares DMS's Niri entry configuration at `~/.config/niri/config.k
 
 ## Switching from Clash Verge to Clash Nyanpasu
 
-Both graphical hosts install Clash Nyanpasu and start `elaina-nyanpasu-service`. Only the host owner (`my.username`) joins `nyanpasu`. Treat membership as root access: the service can execute cores from the user's data directory. Omit the optional app import on hosts where this is not appropriate.
+Both graphical hosts install Clash Nyanpasu Nightly and start the matching `elaina-nyanpasu-service`. The stable and nightly clients share user directories. If you already use the stable client, quit it and back up your configuration before switching.
+
+Only the host owner (`my.username`) joins `nyanpasu`. Treat membership as root access: the service can execute cores from the user's data directory. Omit the optional app import on hosts where this is not appropriate.
 
 1. Save your subscription details privately. Disable TUN and the system proxy in Verge, then quit Verge before switching systems. This configuration does not copy or delete Verge profiles.
 2. After switching, log out and back in to refresh group membership. Check `id -nG` and `systemctl status elaina-nyanpasu-service`. Do not install the service from the GUI.

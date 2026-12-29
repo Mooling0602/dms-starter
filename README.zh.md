@@ -80,7 +80,9 @@ Home Manager 声明 DMS 的 Niri 入口配置 `~/.config/niri/config.kdl` 和生
 
 ## 从 Clash Verge 切换到 Clash Nyanpasu
 
-两台主机在图形模式下都会安装 Clash Nyanpasu 并启动 `elaina-nyanpasu-service`。只有主机所有者（`my.username`）加入 `nyanpasu` 组。该服务能以 root 身份执行用户数据目录中的内核，因此应将组成员资格视为 root 权限。不适合授予此权限的主机应省略该可选应用的导入。
+两台主机在图形模式下都会安装 Clash Nyanpasu 夜间版并启动配套的 `elaina-nyanpasu-service`。稳定版与夜间版共用用户目录。已使用稳定版的用户请在切换前退出客户端并备份配置。
+
+只有主机所有者（`my.username`）加入 `nyanpasu` 组。该服务能以 root 身份执行用户数据目录中的内核，因此应将组成员资格视为 root 权限。不适合授予此权限的主机应省略该可选应用的导入。
 
 1. 妥善保存订阅信息。切换系统前，先在 Verge 中关闭 TUN 和系统代理，再退出 Verge。配置不会复制或删除 Verge 的订阅和配置文件。
 2. 切换后注销并重新登录以刷新用户组。用 `id -nG` 和 `systemctl status elaina-nyanpasu-service` 检查组和服务状态。不要在图形界面中安装服务。

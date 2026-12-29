@@ -40,11 +40,11 @@ This document records configuration that depends on upstream fixes, external pat
 
 ### Clash Nyanpasu client and privileged service
 
-- **Location:** `apps/clash-nyanpasu/default.nix` imports the [nix-packages module](https://github.com/Mooling0602/nix-packages/blob/1361a8b1ed0178e1ee9e7f6d72c18793a1e91ea0/pkgs/by-name/cl/clash-nyanpasu/modules/nixos.nix) for graphical hosts.
-- **Reason:** The pinned Nixpkgs lacks the matching 2.0.1 client and systemd integration. Track [Nixpkgs PR #595008](https://github.com/NixOS/nixpkgs/pull/595008). The privileged service can run user-supplied cores, so only the host owner may control it.
+- **Location:** `apps/clash-nyanpasu/default.nix` sets `programs.clash-nyanpasu.package` to [clash-nyanpasu-nightly](https://github.com/Mooling0602/nix-packages/tree/20a2ef5b653823870a400a7ab689af7978fc0d2d/pkgs/by-name/cl/clash-nyanpasu-nightly) for graphical hosts. Remove the package override to restore the module's stable default.
+- **Reason:** The [cache workflow](https://github.com/Mooling0602/nix-packages/actions/runs/52435273610) publishes the nightly client and its matching service to `mooling.cachix.org`. The privileged service can run user-supplied cores, so only the host owner may control it. Track [Nixpkgs PR #595008](https://github.com/NixOS/nixpkgs/pull/595008) for native integration.
 - **Routing:** Keep loose reverse path filtering for TUN. The laptop's `mihomo-bypass.nix` keeps LAN and SSDP traffic on the main table at priorities 8997 and 8998. VMware uses priority 8994 to keep DDNS from publishing a TUN IPv6 address. Both bypasses require the privileged service.
 - **Removal condition:** Use Nixpkgs once its client and service support the same user binding and TUN workflow. Retire each bypass separately only after verifying UPnP discovery or public IPv6 detection without it under Mihomo auto-routing.
-- **Verification:** Run `nix build --no-link .#nixosConfigurations.{mooling-laptop,vmware}.config.system.build.toplevel` in Bash. After activation, check `systemctl status elaina-nyanpasu-service` and `id -nG`. With TUN active, inspect `ip rule` on the laptop and `ip -6 rule` on VMware.
+- **Verification:** After updating the inputs, check the exact cached output with `nix path-info --store https://mooling.cachix.org --sigs "$(nix eval --raw .#nixosConfigurations.mooling-laptop.config.programs.clash-nyanpasu.package.outPath)"`. Run `nix build --no-link .#nixosConfigurations.{mooling-laptop,vmware}.config.system.build.toplevel` in Bash. After activation, check `systemctl status elaina-nyanpasu-service` and `id -nG`. With TUN active, inspect `ip rule` on the laptop and `ip -6 rule` on VMware.
 
 ### Laptop Niri development build to verify NVIDIA background blur
 
