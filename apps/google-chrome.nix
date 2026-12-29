@@ -1,5 +1,13 @@
 { pkgs, ... }:
 
+let
+  chrome = [ "com.google.Chrome.desktop" ];
+  # Chrome's desktop entry already lists HTTP and HTTPS, but not these schemes.
+  extraSchemes = {
+    "x-scheme-handler/about" = chrome;
+    "x-scheme-handler/unknown" = chrome;
+  };
+in
 {
   home.packages = [
     # On Linux Chrome picks its keyring backend from XDG_CURRENT_DESKTOP: KDE
@@ -15,4 +23,12 @@
       commandLineArgs = "--password-store=gnome-libsecret";
     })
   ];
+
+  xdg.mimeApps = {
+    associations.added = extraSchemes;
+    defaultApplications = extraSchemes // {
+      "x-scheme-handler/http" = chrome;
+      "x-scheme-handler/https" = chrome;
+    };
+  };
 }

@@ -44,7 +44,6 @@
     elyterminal # GPU-rendered terminal
     startlive # Bilibili live streaming without LiveHime
     dsh-desktop # DeepSeek Harness Desktop (build from git source)
-    opencode-desktop # Coding agent GUI
     qoder # AI platform
     qoder-ide # AI IDE
     clawd-on-desk # Nice AI pet in desktop

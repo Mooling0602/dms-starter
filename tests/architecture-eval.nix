@@ -209,6 +209,10 @@ in
     let
       user = laptop.config.home-manager.users.mooling;
       defaults = user.xdg.mimeApps.defaultApplications;
+      added = user.xdg.mimeApps.associations.added;
+      guest = multi.config.home-manager.users.guest.xdg.mimeApps;
+      webSchemes = [ "http" "https" "about" "unknown" ];
+      opencode = [ "ai.opencode.desktop.desktop" ];
       customFileManager = (laptop.extendModules {
         modules = [ { my.fileManager.useCustom = true; } ];
       }).config.home-manager.users.mooling;
@@ -217,6 +221,15 @@ in
     assert defaults."inode/directory" == [ "org.kde.dolphin.desktop" ];
     assert defaults."text/*" == [ "org.kde.kate.desktop" ];
     assert defaults."text/html" == [ "com.google.Chrome.desktop" ];
+    assert builtins.all (scheme: defaults."x-scheme-handler/${scheme}" == defaults."text/html") webSchemes;
+    assert added."x-scheme-handler/about" == defaults."text/html";
+    assert added."x-scheme-handler/unknown" == defaults."text/html";
+    assert defaults."x-scheme-handler/opencode" == opencode;
+    assert added."x-scheme-handler/opencode" == opencode;
+    assert builtins.all (scheme:
+      !(guest.defaultApplications ? "x-scheme-handler/${scheme}")
+      && !(guest.associations.added ? "x-scheme-handler/${scheme}")
+    ) (webSchemes ++ [ "opencode" ]);
     assert defaults."application/json" == [ "org.kde.kate.desktop" ];
     assert defaults."application/yaml" == [ "org.kde.kate.desktop" ];
     assert defaults."application/javascript" == [ "org.kde.kate.desktop" ];
