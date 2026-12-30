@@ -6,10 +6,6 @@ final: prev:
   inherit (inputs.llm-agents.packages.${final.stdenv.hostPlatform.system}) pi opencode opencode-desktop;
   axolotl-launcher = inputs.axolotl-launcher.packages.${final.stdenv.hostPlatform.system}.default;
   zen-browser = inputs.zen-browser.packages.${final.stdenv.hostPlatform.system}.default;
-  # The package is named deepseek-harness in Mooling0602/nix-packages;
-  # the binary it produces is dsh.
-  dsh = inputs.deepseek-harness-linux.packages.${final.stdenv.hostPlatform.system}.deepseek-harness-git;
-  dsh-desktop = inputs.deepseek-harness-linux.packages.${final.stdenv.hostPlatform.system}.deepseek-harness-desktop;
   qoder = inputs.nix-packages.packages.${final.stdenv.hostPlatform.system}.qoder;
   qoder-ide = inputs.nix-packages.packages.${final.stdenv.hostPlatform.system}.qoder-ide;
   clawd-on-desk = inputs.nix-packages.packages.${final.stdenv.hostPlatform.system}.clawd-on-desk;
@@ -26,4 +22,7 @@ final: prev:
   linuxqq-wayland-fix = inputs.linuxqq-wayland-fix.packages.${final.stdenv.hostPlatform.system}.default.override {
     qqPackage = final.qq;
   };
+} // prev.lib.optionalAttrs (inputs ? deepseek-harness-linux) {
+  dsh = inputs.deepseek-harness-linux.packages.${final.stdenv.hostPlatform.system}.deepseek-harness-git;
+  dsh-desktop = inputs.deepseek-harness-linux.packages.${final.stdenv.hostPlatform.system}.deepseek-harness-desktop;
 }

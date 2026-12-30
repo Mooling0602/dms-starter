@@ -1,5 +1,7 @@
-inputs:
+target: inputs:
 let
+  inherit (inputs.nixpkgs) lib legacyPackages;
+  forMaintainers = lib.genAttrs (builtins.attrNames (import ./platforms));
   evaluated = inputs.nixpkgs.lib.evalModules {
     specialArgs = {
       inherit inputs;
@@ -7,21 +9,28 @@ let
     };
     modules = [
       inputs.flake-file.flakeModules.flake
-      ./flake-file.nix
+      (import ./flake-file.nix target)
     ];
   };
 
-  # The repository's hosts are x86_64-linux; scope maintenance tools the same way.
-  system = "x86_64-linux";
-  pkgs = inputs.nixpkgs.legacyPackages.${system};
+  generator = evaluated.config.flake-file;
 in
 evaluated.config.outputs inputs
 // {
-  # Expose only write-flake: flake-file's write-inputs command would overwrite
-  # the canonical inputs.nix inventory in this repository.
-  packages.${system}.write-flake =
-    evaluated.config.flake-file.apps.write-flake pkgs;
-
-  checks.${system}.check-flake-file =
-    evaluated.config.flake-file.check-flake-file pkgs;
+  # The machine running the generator need not match the target platform.
+  # Do not expose write-inputs, which would replace the shared inventory.
+  packages = forMaintainers (system:
+    let pkgs = legacyPackages.${system}; in {
+      write-flake = pkgs.writeShellScriptBin "write-flake" ''
+        set -eu
+        if [ ! -f flake-file.nix ] || [ ! -f platforms/default.nix ]; then
+          echo 'Run write-flake from the configuration repository root.' >&2
+          exit 1
+        fi
+        exec ${lib.getExe (generator.apps.write-flake pkgs)} "$@"
+      '';
+    });
+  checks = forMaintainers (system: {
+    check-flake-file = generator.check-flake-file legacyPackages.${system};
+  });
 }

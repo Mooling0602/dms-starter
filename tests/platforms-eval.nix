@@ -1,0 +1,84 @@
+# From the repository root: nix eval --impure --json --file tests/platforms-eval.nix
+let
+  root = "path:" + toString ../.;
+  entries = import ../platforms;
+  systems = builtins.attrNames entries;
+  load = system:
+    let dir = entries.${system}; in
+    builtins.getFlake (root + (if dir == "." then "" else "?dir=${dir}"));
+  x86 = load "x86_64-linux";
+  arm = load "aarch64-linux";
+  tablet = arm.nixosConfigurations.mooling-mipad5;
+  inherit (tablet) config pkgs;
+  inherit (arm.inputs.nixpkgs) lib;
+  checkEntry = system: dir:
+    let
+      flake = load system;
+      declarations = import ../inputs.nix system;
+      lock = builtins.fromJSON (builtins.readFile (../. + "/${dir}/flake.lock"));
+      hosts = flake.nixosConfigurations;
+    in
+    assert (import (../. + "/${dir}/flake.nix")).inputs == declarations;
+    assert builtins.attrNames lock.nodes.${lock.root}.inputs == builtins.attrNames declarations;
+    assert builtins.attrNames flake.packages == systems;
+    assert builtins.attrNames flake.checks == systems;
+    assert builtins.all (s: flake.packages.${s} ? write-flake && flake.checks.${s} ? check-flake-file) systems;
+    assert builtins.all (h: h.pkgs.stdenv.hostPlatform.system == system) (builtins.attrValues hosts);
+    true;
+in
+(builtins.mapAttrs checkEntry entries) // {
+  host-routing =
+    let
+      dirs = builtins.readDir ../hosts;
+      expected = builtins.filter (n: dirs.${n} == "directory" && builtins.pathExists ../hosts/${n}/default.nix)
+        (builtins.attrNames dirs);
+      exported = lib.concatMap (s: builtins.attrNames (load s).nixosConfigurations) systems;
+    in
+    assert builtins.sort builtins.lessThan exported == expected;
+    assert x86.nixosConfigurations ? mooling-laptop && x86.nixosConfigurations ? vmware;
+    assert arm.nixosConfigurations ? mooling-mipad5;
+    true;
+  isolated-inputs =
+    let
+      exclusive = owner: other: names:
+        builtins.all (name: builtins.hasAttr name owner.inputs && !(builtins.hasAttr name other.inputs)) names;
+    in
+    assert exclusive arm x86 [ "nabu-system" "nyanpasu" "nyanpasu-nixpkgs" ];
+    assert exclusive x86 arm [ "codex-desktop" "deepseek-harness-linux" ];
+    true;
+  tablet-desktop =
+    let
+      user = config.home-manager.users.${config.my.username};
+      upstream = arm.inputs.umbriel.packages.aarch64-linux;
+    in
+    assert !(user.programs ? codexDesktopLinux);
+    assert !(user.systemd.user.services ? wps-update-dialog-guard);
+    assert config.programs.umbriel.package.drvPath == upstream.default.drvPath;
+    assert config.programs.umbriel.portalPackage.drvPath == upstream.xdg-desktop-portal-umbriel.drvPath;
+    assert config.boot.kernelPackages.kernel.drvPath == arm.inputs.nabu-system.nixosConfigurations.nabu.config.boot.kernelPackages.kernel.drvPath;
+    true;
+  tablet-keyring =
+    let
+      pam = config.security.pam.services;
+      rules = pam.passwd.rules.password;
+    in
+    assert config.users.users.${config.my.username}.initialPassword == null;
+    assert config.services.oo7.enable && !config.services.gnome.gnome-keyring.enable;
+    assert builtins.elem pkgs.gcr_3 config.services.dbus.packages;
+    assert pam.login.oo7.enable;
+    assert rules.unix.enable && rules.unix.control == "requisite";
+    assert rules.oo7.enable && rules.oo7.control == "optional";
+    assert rules.unix.order < rules.oo7.order;
+    true;
+  tablet-nyanpasu =
+    let
+      cfg = config.programs.clash-nyanpasu;
+      services = config.systemd.services;
+    in
+    assert cfg.enable && cfg.service.enable && cfg.service.user == config.my.username;
+    assert cfg.package.outPath == arm.inputs.nyanpasu.packages.aarch64-linux.clash-nyanpasu-nightly.outPath;
+    assert config.users.groups.nyanpasu.members == [ config.my.username ];
+    assert services ? elaina-nyanpasu-service;
+    assert !(services ? mihomo-upnp-bypass) && !(services ? mihomo-ipv6-bypass);
+    true;
+}

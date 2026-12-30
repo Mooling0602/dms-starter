@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 
 # Home-manager module for office docs,
 # should be imported in user space (home or user layer)
@@ -28,7 +28,7 @@ let
     '';
   };
 in
-{
+lib.mkIf pkgs.stdenv.hostPlatform.isx86_64 {
   systemd.user.services.wps-update-dialog-guard = {
     Unit = {
       Description = "Close WPS Office update dialogs that cannot take input";

@@ -12,6 +12,13 @@
 
 ## 主机配置例外
 
+### 平板内核、固件和输入设备
+
+- **来源：** `hosts/mooling-mipad5/input.nix` 固定 [nabu-system](https://github.com/Mooling0602/nabu-nixos-wm/tree/f1e7199f9faad625d4ffa7af666b149f6154d621)，供 `hardware.nix` 使用带补丁的 `6.17.0-sm8150` 内核和设备固件。保留原平板的 ARM 锁文件，包括系统 Nixpkgs `c4761e97a7a1`，不跟随 x86 更新。平板禁用仅支持 x86 的 thermald。
+- **复查：** 更新 ARM 输入前，用目标缓存运行 `nix build --dry-run --no-link --no-update-lock-file '.?dir=platforms/aarch64-linux#nixosConfigurations.mooling-mipad5.config.system.build.toplevel'`，对比构建计划，检查是否意外重编译内核或应用。替代方案能启动且固件、显示、触摸和无线网络都正常后，才能替换 `nabu-system`。
+- **触摸板：** Nixpkgs 尚未提供 [TouchpadEmulator](https://gitlab.com/CalcProgrammer1/TouchpadEmulator)。`apps/touchpad-emulator/` 打包提交 `aa6a4871`，针对面板的 270 度旋转使用 `--rotation-override 90` 启动。Nixpkgs 收录后替换本地包，不再需要该功能时移除可选导入。
+- **验证：** 在平板上运行 `test -w /dev/uinput`，启动 TouchpadEmulator，检查点按、滚动、指针方向和音量键。旋转参数仅在 Niri 下验证过，仍需在 Umbriel 下复查。
+
 ### 笔记本 Noctalia 锁屏使用 Howdy
 
 - **位置：** `hosts/mooling-laptop/desktop/noctalia/howdy.nix`，由笔记本的 Noctalia 桌面入口导入。
@@ -42,7 +49,8 @@
 
 - **位置：** `apps/clash-nyanpasu/default.nix` 将图形主机的 `programs.clash-nyanpasu.package` 设为 [clash-nyanpasu-nightly](https://github.com/Mooling0602/nix-packages/tree/20a2ef5b653823870a400a7ab689af7978fc0d2d/pkgs/by-name/cl/clash-nyanpasu-nightly)。删除该包覆盖即可恢复模块默认的稳定版。
 - **原因：** [缓存工作流](https://github.com/Mooling0602/nix-packages/actions/runs/52435273610)将夜间版客户端和配套服务发布到 `mooling.cachix.org`。特权服务能执行用户提供的内核，因此只允许主机所有者控制。通过 [Nixpkgs PR #595008](https://github.com/NixOS/nixpkgs/pull/595008) 跟踪原生集成进展。
-- **路由：** 为 TUN 保留宽松的反向路径检查。笔记本的 `mihomo-bypass.nix` 用优先级 8997 和 8998 让局域网和 SSDP 流量走主路由表。VMware 用优先级 8994 防止 DDNS 发布 TUN 的 IPv6 地址。两项旁路都依赖特权服务启用。
+- **ARM 缓存：** x86 使用 `nix-packages`。仅 ARM 额外引入 `apps/clash-nyanpasu/input.nix`，将 `nyanpasu` 固定在 `20a2ef5`，`nyanpasu-nixpkgs` 固定在 `08188e722768`，以匹配缓存中的客户端和服务，不影响其他软件包。共享来源能匹配这两个缓存输出时移除独立输入。用 `nix path-info --store https://mooling.cachix.org --sigs "$(nix eval --raw '.?dir=platforms/aarch64-linux#nixosConfigurations.mooling-mipad5.config.programs.clash-nyanpasu.package.outPath')"` 核对平板客户端，并检查上文的平板构建计划。
+- **路由：** 为 TUN 保留宽松的反向路径检查。笔记本的 `mihomo-bypass.nix` 用优先级 8997 和 8998 让局域网和 SSDP 流量走主路由表。VMware 用优先级 8994 防止 DDNS 发布 TUN 的 IPv6 地址。两项旁路都依赖特权服务启用。平板没有旁路规则。
 - **移除条件：** Nixpkgs 的客户端和服务支持相同的用户绑定和 TUN 工作流程后，改用 Nixpkgs。分别验证 Mihomo 自动路由下取消旁路后 UPnP 发现或公网 IPv6 检测仍正常，再移除对应规则。
 - **验证：** 更新输入后，用 `nix path-info --store https://mooling.cachix.org --sigs "$(nix eval --raw .#nixosConfigurations.mooling-laptop.config.programs.clash-nyanpasu.package.outPath)"` 核对实际输出路径的缓存签名。在 Bash 中运行 `nix build --no-link .#nixosConfigurations.{mooling-laptop,vmware}.config.system.build.toplevel`。激活后检查 `systemctl status elaina-nyanpasu-service` 和 `id -nG`。开启 TUN 后，在笔记本检查 `ip rule`，在 VMware 检查 `ip -6 rule`。
 
@@ -347,14 +355,15 @@
 
 ### 密钥服务改用 oo7 替代 gnome-keyring
 
-- **位置：** `modules/system/keyring.nix`（系统模块，两台主机都导入）；`modules/desktop/kde-plasma/keyring.nix` 的 Secret 门户路由同步指向 `oo7-portal`。
+- **位置：** `modules/system/keyring.nix`（系统模块，所有主机都导入）；`modules/desktop/kde-plasma/keyring.nix` 的 Secret 门户路由同步指向 `oo7-portal`。
 - **影响：** gnome-keyring 的闭包是 `gnome-keyring` 375.7 MiB 加 `gcr_3` 364.8 MiB，而实际用到的只有「登录时解锁默认密钥环，`secret-tool` 读一条 SSH 口令」。`services.oo7.enable` 提供同一套 `org.freedesktop.secrets`：setcap 的 `oo7-daemon`、`Type=dbus` 的用户单元、`security.pam.services.login.oo7` 的登录解锁，以及承接 Secret 门户的 `oo7-portal`，闭包 `oo7-server` 与 `oo7-portal` 合计约 113 MiB。客户端（libsecret、Electron 的 `--password-store=gnome-libsecret`、qtkeychain）只认 D-Bus 接口，不需要改动。
 - **两个必须一起改的 nixpkgs 默认值：** `programs.niri` 用 `lib.mkDefault true` 打开 `services.gnome.gnome-keyring.enable`，并把自己的 `xdg.portal.config.niri."org.freedesktop.impl.portal.Secret"` 写成 `"gnome-keyring"`。两个守护进程都占 `org.freedesktop.secrets`，只关其中一个会得到「密钥环永远解不开」或「门户指向已卸载的后端」，所以 `modules/system/keyring.nix` 写普通的 `false`（优先级高于 `mkDefault`），并对该门户键用 `lib.mkForce`。
 - **解锁链路：** `pam_oo7` 把登录口令写进 `$XDG_RUNTIME_DIR/oo7-pam.sock`；若守护进程尚未启动，它会 fork `oo7-daemon-login` 先暂存口令，等 `oo7-daemon` 起来再交。因此 greetd 的 PAM auth 早于用户会话这个顺序不影响解锁，`/etc/pam.d/greetd` 的 `auth substack login` 与原来的 gnome-keyring 钩子走同一条路。
 - **数据迁移：** `oo7-server` 存 `$XDG_DATA_HOME/keyrings/v1/`，沿用 libsecret 的文件格式，并会把 gnome-keyring 留在 `$XDG_DATA_HOME/keyrings/` 的密钥环迁移过去。切换前先 `cp -a ~/.local/share/keyrings ~/keyrings-backup`，因为迁移后切回 gnome-keyring 看不到旧数据。
 - **上游：** [linux-credentials/oo7](https://github.com/linux-credentials/oo7)，见 `server/README.md` 的 Storage 与 Unlocking 两节、`pam/README.md` 的 socket 协议；nixpkgs 的 `services.oo7` 模块（`nixos/modules/services/desktops/oo7.nix`）。
 - **移除条件：** 恢复 gnome-keyring 时，把 `modules/system/keyring.nix` 换回 `services.gnome.gnome-keyring.enable = true` 与 `gnome-keyring` 门户后端，并删掉 `config.niri` 那条 `mkForce`，让 nixpkgs 的默认值重新生效。
-- **复查方法：** `systemctl --user status oo7-daemon` 应为 `active (running)`；`busctl --user get-property org.freedesktop.secrets /org/freedesktop/secrets org.freedesktop.Secret.Service Collections` 应返回集合列表；`secret-tool lookup service ssh-key key key_<host>` 应打印口令；`ls ~/.local/share/keyrings/v1` 应能看到迁移后的密钥环；`journalctl --user -u oo7-daemon` 不应出现 `Failed to unlock`。
+- **仅平板图形模式：** [oo7](https://github.com/linux-credentials/oo7/blob/0.7.3/server/src/service/mod.rs#L453-L475) 在 Wayland 下可能请求 GNOME 对话框，因此 `hosts/mooling-mipad5/default.nix` 向 D-Bus 注册 `gcr_3`。桌面或 oo7 自行提供对话框后移除注册。仅在 `passwd` 的 password 栈里把 `pam_unix` 改为 `requisite`，使成功后仍会执行 [pam_oo7](https://github.com/linux-credentials/oo7/blob/0.7.3/pam/src/lib.rs#L324-L402)。[Nixpkgs 的 PAM 顺序](https://github.com/NixOS/nixpkgs/blob/c4761e97a7a1219b83355ea42658cecc5f6d9b40/nixos/modules/security/pam.nix#L1440-L1527) 不再跳过该钩子时移除覆盖。管理员重置密码可能无法同步密钥环。
+- **验证：** 在平板上，`busctl --user --activatable list | grep -F org.gnome.keyring.SystemPrompter` 应找到对话框服务，`grep '^password ' /etc/pam.d/passwd` 应显示 `requisite` Unix 在 `optional` oo7 之前。任一主机用密码重新登录后，`busctl --user get-property org.freedesktop.secrets /org/freedesktop/secrets/aliases/default org.freedesktop.Secret.Collection Locked` 应返回 `b false`。不要打印已存储的密钥。
 
 ### Fcitx5 Plasma 候选窗跟随桌面配色的同步（DMS 与 Noctalia）
 
@@ -382,7 +391,7 @@
 ### kitty 配色改用自定义模板而非上游 `kitty` 内置模板（Noctalia 层）
 
 - **位置：** `assets/noctalia/kitty-palette.conf`（载荷副本）与同目录 `shell.nix` 里的自定义模板 `kitty-colors`；`kitty` 已从 `templates.builtin_ids` 移除。消费方是 `terminal.nix` 声明的 `include themes/noctalia.conf`。
-- **影响：** Noctalia 5.6.0 的内置 `kitty` 模板 `apply.sh`（`share/noctalia/assets/templates/kitty/`）第 28 行无条件执行 `touch "$config_file"`，即 `~/.config/kitty/kitty.conf`，位置在 include 检查之前，且脚本带 `set -e`。Home Manager 把该文件装成指向 store 的只读符号链接，`touch` 因此以 `权限不够` 失败，`set -e` 让整个钩子在这里中止：include 检查与改写都不会发生，末尾的 `pkill -USR1 kitty` 也执行不到。日志表现是每次换配色都出现 `hook failed with exit code 1: touch: 无法 touch '/home/mooling/.config/kitty/kitty.conf'`。与 `alacritty`、`ghostty` 的内置模板不同，那两个脚本先 `cmp -s` 再决定是否写，include 已存在时什么都不做，所以在只读配置下可以正常工作；kitty 是唯一一个先 `touch` 的。
+- **影响：** Noctalia 5.6.0 的内置 `kitty` 模板 `apply.sh`（`share/noctalia/assets/templates/kitty/`）第 28 行无条件执行 `touch "$config_file"`，即 `~/.config/kitty/kitty.conf`，位置在 include 检查之前，且脚本带 `set -e`。Home Manager 把该文件装成指向 store 的只读符号链接，`touch` 因此以 `权限不够` 失败，`set -e` 让整个钩子在这里中止：include 检查与改写都不会发生，末尾的 `pkill -USR1 kitty` 也执行不到。日志表现是每次换配色都出现 `hook failed with exit code 1: touch: 无法 touch '~/.config/kitty/kitty.conf'`。与 `alacritty`、`ghostty` 的内置模板不同，那两个脚本先 `cmp -s` 再决定是否写，include 已存在时什么都不做，所以在只读配置下可以正常工作；kitty 是唯一一个先 `touch` 的。
 - **当前处理：** 不启用内置 `kitty` 模板，把它的载荷（`templates/kitty/kitty.conf`，内容只有 16 个 `color*` 与若干 `cursor`/`background`/tab 颜色占位符）原样复制为 `kitty-palette.conf`，声明为等价的自定义模板 `kitty-colors`，`output_path` 直接指向 `$XDG_CONFIG_HOME/kitty/themes/noctalia.conf`，不带任何 hook。include 本来由 `terminal.nix` 的 `programs.kitty.extraConfig` 声明，因此唯一缺的是主题文件本身。副作用：失去上游钩子的 `pkill -USR1 kitty`，换配色后运行中的 kitty 窗口要等下一次配置重载（新窗口或 `ctrl+shift+,`）才变色。
 - **为何不直接给上游脚本打补丁：** 最小改动是把 `touch "$config_file"` 换成 `[ -e "$config_file" ] || touch "$config_file"`，但 noctalia 是 C++ 包，改 `postInstall` 会让推导哈希变化、丢掉 cache.nixos.org 的二进制缓存，本机必须从头编译；而选择 nixpkgs 版本 `noctalia` 的理由正是缓存命中（见决策 10）。自定义模板是纯配置改动，不触发编译。等上游把 `touch` 改成条件式（或接受只读配置）就能删掉副本改回内置模板。
 - **界面里仍能重新打开它：** 与 `niri` 一样，`builtin_ids` 只对没有 `settings.toml` 的新设备生效。本机 `~/.local/state/noctalia/settings.toml` 里若有 `kitty`，需在设置界面模板页取消勾选；取消时跑 `undo.sh`，它要先改写只读的 `kitty.conf`，所以会以 `权限不够` 报错，但 `rm -f` 主题文件那一步在它之后，因此什么都不会被删，随后的渲染由 `kitty-colors` 正常完成。
@@ -471,7 +480,7 @@
 - **影响：** Noctalia 没有窗口规则的图形编辑器，上游也明确不做。`noctalia-dev/noctalia` 的功能请求 [#4268](https://github.com/noctalia-dev/noctalia/issues/4268)（为合成器配置文件加一个设置页）已被关闭为 `NOT_PLANNED`，理由是同时支持七种以上合成器配置文件的成本过高，维护者给出的替代方案正是 Niri 用 NiriMod。Noctalia 的插件市场目前也没有等价插件（仅「社区插件即将推出」），`noctalia --help` 的子命令只有 `completions`、`config`、`dmenu`、`firefox-theme`、`msg`、`plugins`、`theme`。
 - **当前处理：** 装 NiriMod，但让 `nirimod` 命令本身默认打开 `~/.config/niri/custom.kdl`。做法是覆盖 `makeWrapperArgs` 注入 `--add-flags "--config=..."`，不动上游的 `preFixup`（它负责把 `gappsWrapperArgs` 追加进 `makeWrapperArgs`，覆盖属性时用 `(old.makeWrapperArgs or []) ++ [...]` 即可保留）。上游 `bin/nirimod` 是 `makeWrapper` 产物，真实入口是 `bin/.nirimod-wrapped`；桌面项 `io.github.nirimod.desktop` 的 `Exec=nirimod`，所以图形启动与命令行走同一份包装脚本。
 - **为什么指向单文件后是安全的：** 传入 `--config` 后 `kdl_parser.set_paths()` 把 `NIRI_CONFIG` 设为该文件、`_config_dir` 设为其父目录，由于该文件没有 include，`is_multi_file` 为假，保存走 `save_niri_config()` 单文件分支，只写 `custom.kdl`。多文件分支则会重写 include 指向的每个文件，其中 `config.kdl`、`host.kdl` 都是 store 里的只读符号链接，实测报 `OSError: [Errno 30] Read-only file system`，而且 `custom.kdl` 在失败前已被写大，没有回滚。
-- **两个必须记住的传参事实：** 其一，`makeWrapper` 把每个 `--add-flags` 的值**原样**交给程序，用 `lib.escapeShellArg` 包一层会送出字面引号，`strace` 实测 argv 为 `['--config=...']`（含引号），GLib 只把带引号的那项当位置参数丢掉，注入静默失效。其二，`--add-flags` 的值按空白拆分成多个参数，路径含空格会碎成两段，本机 `XDG_CONFIG_HOME` 是 `/home/mooling/.config` 所以不受影响；要兼容带空格的路径只能改用 `--add-flags` 之外的机制（例如自定义 `postFixup` 手写包装脚本）。
+- **两个必须记住的传参事实：** 其一，`makeWrapper` 把每个 `--add-flags` 的值**原样**交给程序，用 `lib.escapeShellArg` 包一层会送出字面引号，`strace` 实测 argv 为 `['--config=...']`（含引号），GLib 只把带引号的那项当位置参数丢掉，注入静默失效。其二，`--add-flags` 的值按空白拆分成多个参数，路径含空格会碎成两段，主目录不含空格时默认的 `$HOME/.config` 不受影响；要兼容带空格的路径只能改用 `--add-flags` 之外的机制（例如自定义 `postFixup` 手写包装脚本）。
 - **覆盖顺序：** 注入的 `--config` 排在用户参数之前，而 GLib 对重复出现的同名选项取**最后一个**，因此 `nirimod -c other.kdl` 仍能临时改目标。GUI 里持久化的 `config_path` 设置优先级低于命令行，包装注入的这一项始终生效。
 - **上游：** [srinivasr/nirimod](https://github.com/srinivasr/nirimod)（MIT，GTK4/libadwaita）；窗口规则页面在 `nirimod/pages/window_rules.py`（Add Window Rule / Add Layer Rule）。相邻替代：`xoalt/mangomod`（面向 mangowc）、`enricolo4/niri-config-gui`，功能均不及 NiriMod。
 - **移除条件：** Noctalia 提供内置的窗口规则编辑器（或插件市场出现等价插件），即可删掉这个覆盖；届时应优先用上游图形编辑器写同一份 `custom.kdl`。
@@ -480,8 +489,8 @@
 ### 上游二进制缓存
 
 - **Umbriel：** `modules/desktop/noctalia/input.nix` 跟踪[缓存构建成功后才更新的分支](https://github.com/noctalia-dev/umbriel/blob/cachix/docs/user/installation.md#binary-cache)。会话仍由 Nixpkgs 的 NixOS 模块管理。`modules/desktop/noctalia/compositor/umbriel/system.nix` 默认选择上游合成器和配套门户，仅在使用该合成器时添加 `noctalia.cachix.org` 及其公钥。需要补丁的笔记本仍使用基于 Nixpkgs 的两个包。
-- **DeepSeek Harness：** `apps/deepseek-harness/input.nix` 与 `modules/system/nix.nix` 为 Git 版 CLI 和桌面版使用 `mooling.cachix.org` 的[发布缓存](https://github.com/Mooling0602/deepseek-harness-linux/blob/0.4.0-rc.1-2/package/nix/README_zh_CN.md#可选的二进制缓存)。每种架构仅最近一次成功固定的版本保证不被回收。更新锁定版本后，部署前应确认发布包已缓存。
-- **Axolotl Launcher：** [官方 flake](https://github.com/Axolotl-Launcher/Axolotl/blob/v1.11.6/flake.nix) 需要子模块，且缓存可能落后于 `main`，因此 `apps/axolotl-launcher/input.nix` 使用 Git 发行标签。图形主机通过 `modules/system/nix.nix` 启用 `axlmc.cachix.org` 及其公钥。更换标签前，先在[官方缓存清单](https://github.com/Axolotl-Launcher/Axolotl-Cachix#readme)核对发行提交和目标架构。重新生成根 flake 并更新锁文件后，用 `nix path-info --store https://axlmc.cachix.org --sigs "$(nix eval --raw .#nixosConfigurations.mooling-laptop.pkgs.axolotl-launcher.outPath)"` 检查签名。
+- **DeepSeek Harness（仅 x86）：** `apps/deepseek-harness/input.nix` 与 `modules/system/nix.nix` 为 Git 版 CLI 和桌面版使用 `mooling.cachix.org` 的[发布缓存](https://github.com/Mooling0602/deepseek-harness-linux/blob/0.4.0-rc.1-2/package/nix/README_zh_CN.md#可选的二进制缓存)。每种架构仅最近一次成功固定的版本保证不被回收。更新锁定版本后，部署前应确认发布包已缓存。
+- **Axolotl Launcher：** [官方 flake](https://github.com/Axolotl-Launcher/Axolotl/blob/v1.11.6/flake.nix) 需要子模块，且缓存可能落后于 `main`，因此 `apps/axolotl-launcher/input.nix` 使用 Git 发行标签。图形主机通过 `modules/system/nix.nix` 启用 `axlmc.cachix.org` 及其公钥。更换标签前，先在[官方缓存清单](https://github.com/Axolotl-Launcher/Axolotl-Cachix#readme)核对发行提交和目标架构。重新生成两个入口并分别检查锁文件。以笔记本为例，用 `nix path-info --store https://axlmc.cachix.org --sigs "$(nix eval --raw .#nixosConfigurations.mooling-laptop.pkgs.axolotl-launcher.outPath)"` 检查签名。
 - **原因：** 保留各输入自己锁定的 Nixpkgs。即使版本号相同，跟随系统 Nixpkgs 也可能改变 Store 路径。独立锁定可能需要额外下载运行时依赖。启用缓存的主机在整个 Nix 守护进程范围内信任相应公钥，并非仅对上述包生效。
 - **移除条件：** 缓存停用或不再可信时，同时删除其地址和公钥。Umbriel 可移除输入及包默认值，恢复 Nixpkgs 二进制包。DeepSeek Harness 不再需要匹配发布缓存时，可重新评估是否跟随系统 Nixpkgs。
 - **复查方法：** 在使用上游 Umbriel 的主机上，用 `programs.umbriel.package` 和 `portalPackage` 求值所得输出路径执行 `nix path-info --store https://noctalia.cachix.org --sigs <compositor-path> <portal-path>`。对 DeepSeek Harness，用主机的包输出路径执行 `nix path-info --store https://mooling.cachix.org --sigs <dsh-path> <dsh-desktop-path>`。检查各自的 Cachix 签名。
@@ -598,11 +607,11 @@
 
 ### setuid 的 `pkexec` wrapper（nixpkgs 默认关闭）
 
-- **位置：** `modules/system/polkit.nix` 的 `security.polkit.enablePkexecWrapper = true`（两个主机都导入该模块）；对应的免密规则在 `modules/desktop/dms/system.nix` 与 `modules/desktop/noctalia/default.nix`。
+- **位置：** `modules/system/polkit.nix` 的 `security.polkit.enablePkexecWrapper = true`（所有主机都导入该模块）；对应的免密规则在 `modules/desktop/dms/system.nix` 与 `modules/desktop/noctalia/default.nix`。
 - **影响：** `gpu-screen-recorder` 的 nixpkgs wrapper 会把 `/run/wrappers/bin` 前置进 `PATH`，其二进制在 `gsr-kms-server` 缺少 `cap_sys_admin` 时通过 `pkexec` 提权（二进制内有 `pkexec` 与 `gsr-kms-server is missing sys_admin cap and will require root authentication` 字符串）。这个 nixpkgs 把该 wrapper 改成可选：`security.polkit.enablePkexecWrapper` 默认 `false`，`/run/wrappers/bin/` 里只有 `sudo` 与 `sudoedit`，于是 pkexec 不存在，桌面层那条免密规则永远不会被 polkit 询问到，录屏提权必然失败。
 - **当前处理：** 在共享系统模块里显式打开该选项，恢复 pkexec；授权链路不变，操作仍要经过 polkit，只有规则放行或认证代理批准才继续。
 - **上游：** nixpkgs 的 `nixos/modules/security/polkit.nix`（`enablePkexecWrapper` 选项，`security.wrappers.pkexec.enable` 直接取自它）；提权方式见 [gpu-screen-recorder](https://git.dec05eba.com/gpu-screen-recorder/about/) 关于 pkexec 与 `setcap cap_sys_admin+ep` 的说明。
-- **移除条件：** `gpu-screen-recorder` 不再经 `pkexec` 提权（例如改为给 `gsr-kms-server` 授能力位），或该录屏流程不再使用；此时删除 `modules/system/polkit.nix` 及两个主机导入列表里的对应一行。
+- **移除条件：** `gpu-screen-recorder` 不再经 `pkexec` 提权（例如改为给 `gsr-kms-server` 授能力位），或该录屏流程不再使用；此时删除 `modules/system/polkit.nix` 及各主机的对应导入。
 - **复查方法：** `ls -l /run/wrappers/bin/pkexec` 应存在并带 setuid 位，`pkexec --version` 能执行。**注意 `hosts/vmware` 无法验证录屏链路**：gsr 只支持 NVIDIA/AMD/Intel，在这台 VM 上会以 `gsr error: unknown gpu vendor: VMware, Inc.` 与 `failed to load opengl` 直接退出，规则无从触发；端到端验证要在有真实 GPU 的主机上做。
 
 ### WPS 的更新弹窗在 xwayland-satellite 下无法点击（`wps-update-dialog`）
@@ -652,20 +661,22 @@
 - **移除条件：** nixpkgs 的 `wpsoffice-cn` 自带可用的输入法接线（上游补上 `QT_IM_MODULE`，或改成自己能选中插件）时，可以去掉对应 wrapper；如果 niri 或 xwayland-satellite 将来自己加载 X resources，可以删掉 Noctalia `niri-config.kdl` 与 DMS `home.nix` 的 `spawn-at-startup`，以及 `niri.nix` 的 `@XRDB@` 占位符。`my.displayScale` 在没有其它使用者后可以一并移除。
 - **复查方法：** `xrdb -query | grep Xft.dpi` 应返回 `Xft.dpi: 144`（本机没有 xrdb，可用 `nix shell nixpkgs#xorg.xrdb` 临时取用）；`grep -a QT_IM_MODULE /nix/store/*-wpsoffice-cn-*/bin/wps` 应命中 wrapper；启动 WPS 后界面字号应与 Dolphin、Kate 等原生应用相当，切换 fcitx5 能输入中文且候选窗出现。若 `Xft.dpi` 为空，先确认 niri 配置里那条 `spawn-at-startup` 是否通过 `niri validate`，以及 X server 是否已经启动。
 
-### flake-file 生成字面量 flake.nix
+### flake-file 生成两个入口
 
-- **位置：** `flake-file.nix`、`inputs.nix`、`outputs.nix`、根目录生成的 `flake.nix`、`flake.lock` 中的 `flake-file` 条目、`outputs.nix` 暴露的 `write-flake` 包与检查，以及 `tests/architecture-eval.nix` 中的 `input-declarations` 检查。
-- **原因：** 原生 flake 要求 `inputs` 在求值 Nix 表达式之前就是字面量 attrset。Nix 2.35.6 会拒绝 `inputs = import ./inputs.nix` 并报 `error: expected a set but got a thunk`，模块系统也无法自行注册 flake 输入。手工把合并后的清单复制进根目录 `flake.nix` 会让同一份声明出现两个来源。所有者局部 `input.nix` 片段继续保留，因为输入归属应跟随使用它的层。
-- **当前处理：** `flake-file.nix` 是非 flake-parts 的 flake-file 模块。它设置 `inputs = import ./inputs.nix`，保留原有的主机发现，并定义 flake 的 `outputs` 函数。`outputs.nix` 用该模块对 `inputs.flake-file.flakeModules.flake` 求值，只将 flake-file 的 `write-flake` 生成器暴露为 `packages.x86_64-linux.write-flake`，将 `check-flake-file` 暴露为 `checks.x86_64-linux.check-flake-file`，随后返回原有输出。它不暴露 flake-file 的 `write-inputs` 命令，因为该命令会覆盖权威的 `inputs.nix` 清单。根目录 `flake.nix` 是包含全部 19 个输入（18 个配置输入加 `flake-file`）的生成静态文件，不能手工编辑。生成器及其 lock 条目只用于重新生成和校验，不进入构建出的 NixOS 系统。编辑输入声明或 flake 元数据后，暂存源文件，运行 `nix run .#write-flake`，暂存重新生成的根目录 `flake.nix`；输入发生变化时运行 `nix flake lock`。架构的 `input-declarations` 检查与 flake-file 的 `check-flake-file` 都会拒绝漂移。
+- **原因：** Nix 在模块求值前需要字面量 `inputs`。直接导入表达式会报 `expected a set but got a thunk`。不要手工编辑生成文件，也不要用 `write-inputs` 覆盖共享清单。
+- **位置：** 根目录 `inputs.nix` 将公共声明与 `platforms/<system>/inputs.nix` 列出的附加片段合并。共用的 `flake-file.nix` 和 `outputs.nix` 为根目录和 `platforms/aarch64-linux/` 各生成一份 `flake.nix`，各自使用同目录的 `flake.lock`。
+- **更新：** 在仓库根目录暂存输入或元数据改动，运行下方对应入口的生成命令。共享改动需运行两条命令。审核并暂存生成文件。仅补齐变更的输入时，用 `nix flake lock` 或 `nix flake lock '.?dir=platforms/aarch64-linux'`。有意更新整个平台的依赖时，分别用 `nix flake update` 或 `nix flake update --flake '.?dir=platforms/aarch64-linux'`，只审核并暂存目标锁文件。
 - **上游：** [Nix 手册：flake inputs](https://nix.dev/manual/nix/2.35/command-ref/new-cli/nix3-flake#flake-inputs)；[NixOS/nix#15132](https://github.com/NixOS/nix/pull/15132) 曾提议允许非平凡输入表达式，但未合并即关闭。[flake-file v0.8.0](https://github.com/denful/flake-file/releases/tag/v0.8.0) 由 `inputs.nix` 中的 `flake-file.url = "github:denful/flake-file/v0.8.0"` 与 `flake.lock` 中的 tag commit 共同固定。非 flake-parts 集成方式遵循上游[传统 flake 迁移指南](https://github.com/denful/flake-file/blob/v0.8.0/docs/src/content/docs/tutorials/migrate-traditional-flake.mdx)。
-- **移除条件：** 如果原生 Nix 支持输入表达式，且当前 NixOS 工具链仍能按预期求值与锁定配置，则移除生成器。也可以用另一个能保留显式所有者局部声明、静态根目录 `flake.nix` 与防漂移检查的确定性生成器替代 flake-file。若不再需要所有者局部输入片段，先删除这些片段与 `inputs.nix`，再移除本记录。
-- **复查方法：** 暂存修改过的输入声明或 flake 元数据后运行：
+- **移除条件：** 如果原生 Nix 支持输入表达式，且当前 NixOS 工具链仍能按预期求值与锁定配置，则移除生成器。也可以用另一个能保留显式所有者局部声明、两个静态 `flake.nix` 与防漂移检查的确定性生成器替代 flake-file。若不再需要所有者局部输入片段，先删除这些片段与 `inputs.nix`，再移除本记录。
+- **验证：** 两个入口均可在任一支持的平台上维护。下例在 x86 上执行；若在 ARM 上执行，将两处 `checks.x86_64-linux` 改为 `checks.aarch64-linux`。重新生成不应再改动文件，两个比较都应输出 `true`，检查和元数据命令均应成功。
 
   ```sh
   nix run .#write-flake
-  nix build --no-link .#checks.x86_64-linux.check-flake-file
-  nix-instantiate --eval --strict --expr '(import ./flake.nix).inputs == (import ./inputs.nix)'
-  nix flake metadata --no-write-lock-file
+  nix run '.?dir=platforms/aarch64-linux#write-flake'
+  nix-instantiate --eval --strict --expr '(import ./flake.nix).inputs == (import ./inputs.nix "x86_64-linux")'
+  nix-instantiate --eval --strict --expr '(import ./platforms/aarch64-linux/flake.nix).inputs == (import ./inputs.nix "aarch64-linux")'
+  nix build --no-link --no-update-lock-file .#checks.x86_64-linux.check-flake-file
+  nix build --no-link --no-update-lock-file '.?dir=platforms/aarch64-linux#checks.x86_64-linux.check-flake-file'
+  nix flake metadata --no-update-lock-file
+  nix flake metadata --no-update-lock-file '.?dir=platforms/aarch64-linux'
   ```
-
-  校验与元数据命令必须成功，比较必须输出 `true`；在生成文件已是最新时，`write-flake` 必须保持根目录 `flake.nix` 不变。`tests/architecture-eval.nix` 的 `input-declarations` 用例也必须通过。

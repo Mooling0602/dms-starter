@@ -7,12 +7,30 @@
 ## 支持的桌面层
 
 - [DankMaterialShell](https://danklinux.com/) 加 Niri 已完成并持续维护。
-- [Noctalia](https://noctalia.dev/) v5 支持 Umbriel 和 Niri 合成器，当前两个主机都选择该层。
+- [Noctalia](https://noctalia.dev/) v5 支持 Umbriel 和 Niri 合成器，当前三台主机都选择该层。
 - [KDE Plasma](https://wiki.nixos.cn/wiki/KDE) 仍在开发中。
+
+## 平台入口
+
+以下命令均在仓库根目录运行。两个 flake 共享模块，但独立解析输入，各有一份生成的 `flake.nix` 和自己的 `flake.lock`。
+
+| 系统 | Flake | 主机 |
+| --- | --- | --- |
+| `x86_64-linux` | `.` | `mooling-laptop`、`vmware` |
+| `aarch64-linux` | `.?dir=platforms/aarch64-linux` | `mooling-mipad5` |
+
+无论是否使用 Git，都从仓库根目录用带引号的 `?dir=` 引用平板入口，让它能读取共享文件。以下命令只求值，不更新锁文件：
+
+```sh
+nix eval --no-update-lock-file .#nixosConfigurations.mooling-laptop.config.system.build.toplevel.drvPath
+nix eval --no-update-lock-file '.?dir=platforms/aarch64-linux#nixosConfigurations.mooling-mipad5.config.system.build.toplevel.drvPath'
+```
+
+也可以用 `./eval-check.sh mooling-mipad5` 按主机名自动选择入口。运行 `nix eval --impure --json --file tests/platforms-eval.nix` 核对主机归属、平台输入和关键平板服务。暂存改动后，可运行 `python3 tests/platform-isolation.py`，在临时副本中离线验证生成与锁修复不会改动另一平台。
 
 ## 主机身份与选择
 
-`flake-file.nix` 的输出函数通过枚举 `hosts/` 下的目录发现主机，不包含具体用户名或主机名。每台主机声明自己的身份和静态模块选择：
+`flake-file.nix` 枚举 `hosts/` 下的目录，只选取 `meta.nix` 中的 `system` 与目标平台相符的主机，例如 `{ system = "aarch64-linux"; }`。每台主机声明自己的身份和静态模块选择：
 
 ```nix
 # hosts/<hostname>/default.nix
@@ -43,7 +61,18 @@ in
 
 `imports` 的求值早于 `config`，因此模块路径使用静态 `let` 绑定。桌面实现在 `modules/desktop/implementations.nix` 注册；主机桌面扩展仅在其 `default.nix` 存在时加载。无显示模式下两者均不加载。层边界和选项规则见 [ARCHITECTURE.zh.md](ARCHITECTURE.zh.md)。
 
-原生 flakes 仍然要求在根目录 `flake.nix` 中写出字面量 `inputs` attrset，因为 Nix 会在求值 Nix 表达式之前解析输入。根目录 `flake.nix` 由 [flake-file](https://github.com/denful/flake-file) 根据 `flake-file.nix` 的模块选项生成，其中的字面量块是生成产物，不是手工编辑声明的位置。输入归属仍然就近声明：应用层拥有的输入（包括类别专属软件源与 overlay）以及桌面层专属输入，放在所有者旁的 `input.nix` 片段中，例如 `apps/<name>/input.nix` 或 `modules/desktop/<name>/input.nix`。`inputs.nix` 显式导入并合并这些片段，`flake-file.nix` 求值这份合并后的清单。共享基础设施、共享合成器软件源与通用软件源保留在 `inputs.nix`。`outputs.nix` 对 flake-file 模块求值，将 `write-flake` 生成器暴露为 `packages.x86_64-linux.write-flake`，将生成文件校验暴露为 `checks.x86_64-linux.check-flake-file`，随后返回 `flake-file.nix` 定义的输出。更改 flake 输入或 flake 元数据后，运行 `nix run .#write-flake`、暂存重新生成的 `flake.nix`，并在输入声明发生变化时运行 `nix flake lock`。`input-declarations` 架构检查与 `check-flake-file` 都会拒绝漂移。生成器版本与维护流程记录在 [MAINTENANCE.zh.md](MAINTENANCE.zh.md)。主要目录：
+## 输入与目录结构
+
+`input.nix` 片段放在所属应用、桌面或主机目录中。根目录的 `inputs.nix` 合并共享声明与 `platforms/<system>/inputs.nix` 列出的附加片段。两个入口共用 `flake-file.nix` 和 `outputs.nix`。不要手工编辑 [flake-file](https://github.com/denful/flake-file) 生成的字面量输入。
+
+改动输入或元数据后，先暂存源文件，再重新生成受影响的入口。改动共享声明时两个入口都要重新生成。每条命令只写入对应的 `flake.nix`，请检查并暂存生成结果。锁定与检查流程见 [MAINTENANCE.zh.md](MAINTENANCE.zh.md)。
+
+```sh
+nix run .#write-flake
+nix run '.?dir=platforms/aarch64-linux#write-flake'
+```
+
+主要目录：
 
 - `hosts/<hostname>/`：机器相关的硬件、身份和模块选择。
 - `definition/`：顶层定义层，选项校验位于 `definition/tests/`。
@@ -80,7 +109,7 @@ Home Manager 声明 DMS 的 Niri 入口配置 `~/.config/niri/config.kdl` 和生
 
 ## 从 Clash Verge 切换到 Clash Nyanpasu
 
-两台主机在图形模式下都会安装 Clash Nyanpasu 夜间版并启动配套的 `elaina-nyanpasu-service`。稳定版与夜间版共用用户目录。已使用稳定版的用户请在切换前退出客户端并备份配置。
+三台主机在图形模式下都会安装 Clash Nyanpasu 夜间版并启动配套的 `elaina-nyanpasu-service`。稳定版与夜间版共用用户目录。已使用稳定版的用户请在切换前退出客户端并备份配置。
 
 只有主机所有者（`my.username`）加入 `nyanpasu` 组。该服务能以 root 身份执行用户数据目录中的内核，因此应将组成员资格视为 root 权限。不适合授予此权限的主机应省略该可选应用的导入。
 
@@ -90,15 +119,16 @@ Home Manager 声明 DMS 的 Niri 入口配置 `~/.config/niri/config.kdl` 和生
 
 ## 部署新机器
 
-在 `hosts/<hostname>/` 下添加 `default.nix` 和该机器的硬件配置，并在主机配置中声明用户名、桌面选择、引导器及其他设备专属设置。`flake-file.nix` 会自动发现主机目录。
+在 `hosts/<hostname>/` 下添加 `meta.nix`、`default.nix` 和该机器的硬件配置，并在主机配置中声明用户名、桌面选择、引导器及其他设备专属设置。求值前先暂存新增文件。
 
-DeepSeek Harness 的 Git 版 CLI 和桌面版使用 `mooling` Cachix 缓存。图形主机为 Axolotl Launcher 启用 `axlmc` 缓存。使用未打补丁的上游 Umbriel 的主机还会启用 `noctalia` 缓存，用于合成器和门户。各输入保留自己锁定的 Nixpkgs。新的守护进程配置在系统激活后才生效。新增缓存时，为避免首次构建回退到本地编译，请先按[维护说明](MAINTENANCE.zh.md#上游二进制缓存)核对缓存公钥，确认信任维护者后，将相应的 `extra-substituters` 和 `extra-trusted-public-keys` 传给首次构建命令。
+平板配置不提供初始密码。新装平板时，请在首次启动前单独配置账号登录方式。已有账号无需改密。
+
+x86 主机保留 Codex 和 DeepSeek Harness。平板不安装这两项，独立固定内核、固件和 Nyanpasu 版本。`mooling` 缓存提供 Nyanpasu 和 x86 的 DeepSeek Harness 软件包。图形主机为 Axolotl Launcher 启用 `axlmc` 缓存。使用未打补丁的上游 Umbriel 的主机还会启用 `noctalia` 缓存，用于合成器和门户。新的守护进程配置在系统激活后才生效。新增缓存时，为避免首次构建回退到本地编译，请先按[维护说明](MAINTENANCE.zh.md#上游二进制缓存)核对缓存公钥，确认信任维护者后，将相应的 `extra-substituters` 和 `extra-trusted-public-keys` 传给首次构建命令。
 
 ## 日常使用
 
 ```fish
-cd ~/nixos-config
-nixos-rebuild-nom switch --flake ~/nixos-config#mooling-laptop
+nixos-rebuild-nom switch --flake .#mooling-laptop
 ```
 
 `nixos-rebuild-nom` 通过 `nom` 显示构建进度，并保留原始命令的退出状态。

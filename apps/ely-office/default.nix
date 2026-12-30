@@ -1,4 +1,4 @@
-{ ely-office, pkgs, ... }:
+{ ely-office, lib, pkgs, ... }:
 
 # Upstream Ely Office suite, packaged from its official AppImages.
 
@@ -24,7 +24,7 @@ let
   };
 in
 {
-  home.packages = [
+  home.packages = lib.optionals pkgs.stdenv.hostPlatform.isx86_64 [
     elyOffice.packages.${system}.default
   ];
 }

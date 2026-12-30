@@ -3,7 +3,7 @@
 {
   description = "NixOS configuration for DankMaterialShell desktop";
 
-  outputs = inputs: import ./outputs.nix inputs;
+  outputs = inputs: import ./outputs.nix "x86_64-linux" inputs;
 
   inputs = {
     aagl = {

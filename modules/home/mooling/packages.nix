@@ -2,18 +2,21 @@
 
 # Home-manager user space module, using by user mooling.
 
+let
+  x86Only = lib.optionals pkgs.stdenv.hostPlatform.isx86_64;
+in
 {
   home.packages = with pkgs; [
     btop # System monitor
     lazygit # Git TUI
     gh # GitHub CLI
+  ] ++ x86Only [
     claude-code
     codex
-    pi
-    dsh
+  ] ++ [ pi ] ++ x86Only [ dsh ] ++ [
     opencode
     rclone
-  ] ++ lib.optionals (!noDisplay) (with pkgs; [
+  ] ++ lib.optionals (!noDisplay) ([
     mission-center # GUI system monitor
 
     # Very useful KDE softwares
@@ -35,22 +38,27 @@
     font-manager
 
     telegram-desktop # Chat social media
+  ] ++ x86Only [
     discord # Gaming social media
+  ] ++ [
     bilibili # Bilibili video platform
     haruna # video player
     axolotl-launcher # Minecraft Launcher
+  ] ++ x86Only [
     pebble-mail # Email client
     openfic # AI Novel workspace
     elyterminal # GPU-rendered terminal
-    startlive # Bilibili live streaming without LiveHime
+  ] ++ [ startlive ] ++ x86Only [
     dsh-desktop # DeepSeek Harness Desktop (build from git source)
     qoder # AI platform
     qoder-ide # AI IDE
     clawd-on-desk # Nice AI pet in desktop
+  ] ++ [
     prismlauncher # Awesome unofficial Minecraft Launcher
-    zen-browser
+  ] ++ x86Only [ zen-browser ] ++ [
     localsend # Local network file share
     deskflow # Share keyboard/mouse across computers (backend: niri-input-portal)
+  ] ++ x86Only [
     sleepy-launcher # an-anime-team ZZZ launcher (via aagl-gtk-on-nix overlay)
   ]);
 }

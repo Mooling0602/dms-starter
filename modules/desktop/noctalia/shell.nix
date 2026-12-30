@@ -1,10 +1,11 @@
-{ ... }:
+{ lib, pkgs, ... }:
 
 # Home-manager module, can be imported in user space.
 # Shared Home Manager configuration for the Noctalia desktop.
 
 let
   optionalImports = import ../../../utils/optional_import.nix;
+  inherit (pkgs.stdenv.hostPlatform) isx86_64;
 in
 {
   imports = optionalImports [
@@ -98,10 +99,10 @@ in
           # zed.nix.
           community_ids = [
             "claude-code"
-            "codex"
+          ] ++ lib.optional isx86_64 "codex" ++ [
             "opencode"
             "pi-agent"
-            "zen-browser"
+          ] ++ lib.optional isx86_64 "zen-browser" ++ [
             "discord"
             "telegram"
             "libreoffice"
@@ -280,8 +281,7 @@ in
           pinned = [
             "dev.zed.Zed"
             "google-chrome"
-            "deepseek-ai-dsh-desktop"
-          ];
+          ] ++ lib.optional isx86_64 "deepseek-ai-dsh-desktop";
         };
         launch_apps_as_systemd_services = true;
       };

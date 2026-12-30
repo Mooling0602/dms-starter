@@ -112,7 +112,7 @@ let
   rejected = rejectedWith userAssertionMessage;
   graphicalDeviceGroups = [ "input" "video" "render" "uinput" ];
   declaredInputs = (import ../flake.nix).inputs;
-  fragmentInputs = import ../inputs.nix;
+  fragmentInputs = import ../inputs.nix "x86_64-linux";
 in
 {
   input-declarations =
