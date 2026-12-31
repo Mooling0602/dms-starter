@@ -46,7 +46,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     llm-agents.url = "github:numtide/llm-agents.nix";
-    nabu.url = "github:Mooling0602/nixos-hardware-xiaomi-nabu/b8bfef833654dc60be5b0941bc005efece7bdacd";
+    nabu.url = "github:Mooling0602/nixos-hardware-xiaomi-nabu/1ec7388646bfc2c6e84ac884a68ac23950a5549f";
     nabu-system.url = "github:Mooling0602/nabu-nixos-wm/f1e7199f9faad625d4ffa7af666b149f6154d621";
     niri = {
       url = "github:sodiboo/niri-flake";

@@ -79,6 +79,18 @@ in
     assert !config.boot.initrd.includeDefaultModules;
     assert builtins.elem "https://xiaomi-nabu.cachix.org" config.nix.settings.extra-substituters;
     true;
+  tablet-audio =
+    let
+      profile = pkgs.callPackage (arm.inputs.nabu + "/ucm.nix") { };
+      services = config.systemd.user.services;
+      ucm = services.wireplumber.environment.ALSA_CONFIG_UCM2;
+    in
+    assert config.hardware.xiaomi-nabu.audio.ucmPackage.outPath == profile.outPath;
+    assert lib.hasSuffix "/share/alsa/ucm2" ucm;
+    assert services.pipewire.environment.ALSA_CONFIG_UCM2 == ucm;
+    assert !(config.environment.etc ? "xdg/wireplumber/wireplumber.conf.d/51-nabu-speaker.conf");
+    assert config.systemd.services.nabu-speaker-route.enable;
+    true;
   tablet-keyring =
     let
       pam = config.security.pam.services;

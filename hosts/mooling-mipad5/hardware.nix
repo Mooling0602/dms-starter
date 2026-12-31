@@ -84,9 +84,11 @@ in
     };
   };
 
-  # == Audio (quad speakers, CS35L41 amplifiers) =============================
-  # WirePlumber/ACP has no working UCM for this card yet, so bypass UCM and
-  # arm the TDM route directly at boot, as in the running NixOS generation.
+  # == Audio (dual microphones and quad speakers) =============================
+  # UCM selects the PCMs and routes capture. Only the host initializes the
+  # playback TDM route and the four CS35L41 amplifiers.
+  hardware.xiaomi-nabu.audio.ucmPackage = pkgs.callPackage (inputs.nabu + "/ucm.nix") { };
+
   systemd.services.nabu-speaker-route = {
     description = "Enable nabu speaker route (CS35L41)";
     wantedBy = [ "multi-user.target" ];
@@ -110,28 +112,6 @@ in
       '';
     };
   };
-
-  environment.etc."xdg/wireplumber/wireplumber.conf.d/51-nabu-speaker.conf".text = ''
-    monitor.alsa.rules = [
-      {
-        matches = [
-          { device.name = "alsa_card.platform-sound" }
-        ]
-        actions = {
-          update-props = {
-            api.alsa.pcm = "hw:0,0"
-            api.alsa.use-ucm = false
-            node.name = "nabu-speakers"
-            node.description = "内置扬声器 (CS35L41)"
-            audio.format = "S16LE"
-            audio.rate = 48000
-            audio.channels = 2
-            audio.position = [ FL FR ]
-          }
-        }
-      }
-    ]
-  '';
 
   # == Wi-Fi shutdown quirk ==================================================
   # ath10k_snoc hangs the platform on warm reboot if left loaded.
