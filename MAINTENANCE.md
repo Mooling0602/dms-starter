@@ -12,6 +12,12 @@ This document records configuration that depends on upstream fixes, external pat
 
 ## Host-specific exceptions
 
+### Laptop bootloader migration and GRUB profile menu
+
+- **Reason:** The [NixOS GRUB installer](https://github.com/NixOS/nixpkgs/blob/c4761e97a7a1/nixos/modules/system/boot/loader/grub/install-grub.pl#L462-L606) emits flat current entries. `modules/system/bootloader/grub/menu.py` reuses the delimited Linux entry bodies for desktop shortcuts. Replace this adapter when a supported interface exposes the same grouping, default and per-desktop preference behavior. Review the entry format and installer arguments on Nixpkgs updates.
+- **Recovery:** Keep Secure Boot disabled and do not modify hardware or firmware. Before changing loaders, check `bootctl --no-pager list` and `nix-store -q --roots /nix/var/nix/profiles/system`. Protect a tested old menu target with an independent GC root before switching. Weekly deletion of old generations can invalidate the old menu even if the EFI files remain. Never delete the other loader or overwrite its fallback path.
+- **Verification:** Run `nix eval --offline --impure --json --file tests/systemd-boot-eval.nix` for the current backend. GRUB remains unverified. Before deployment, run `grub-script-check grub.cfg` on a generated test menu and exercise selection, one-time boots, recovery and generation changes in an isolated EFI VM.
+
 ### Tablet kernel, firmware and input devices
 
 - **Source:** `hosts/mooling-mipad5/input.nix` pins [nabu-system](https://github.com/Mooling0602/nabu-nixos-wm/tree/f1e7199f9faad625d4ffa7af666b149f6154d621) for the patched `6.17.0-sm8150` kernel and device firmware in `hardware.nix`. Keep the original ARM lock, including system Nixpkgs `c4761e97a7a1`, independent of x86. The tablet disables the x86 thermal daemon.

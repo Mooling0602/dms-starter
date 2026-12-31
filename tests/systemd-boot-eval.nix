@@ -1,0 +1,37 @@
+# From the repository root, with both platform inputs cached:
+# nix eval --offline --impure --json --file tests/systemd-boot-eval.nix
+let
+  root = toString ../.;
+  x86 = builtins.getFlake root;
+  arm = builtins.getFlake (root + "?dir=platforms/aarch64-linux");
+  laptop = x86.nixosConfigurations.mooling-laptop.config;
+  tablet = arm.nixosConfigurations.mooling-mipad5.config;
+  check = c:
+    assert c.my.bootloader == "systemd-boot";
+    assert c.system.boot.loader.id == c.my.bootloader;
+    assert c.boot.loader.systemd-boot.enable;
+    assert c.boot.loader.systemd-boot.configurationLimit == 10;
+    assert c.boot.loader.timeout == 5;
+    toString c.system.build.installBootLoader;
+in
+{
+  laptop =
+    assert laptop.boot.loader.efi.efiSysMountPoint == "/boot";
+    assert laptop.boot.loader.efi.canTouchEfiVariables;
+    assert !laptop.boot.loader.systemd-boot.installDeviceTree;
+    assert laptop.my.laptopCompositorGpu == "intel";
+    check laptop;
+  nvidia = let child = laptop.specialisation.nvidia-compositor.configuration; in
+    assert child.my.laptopCompositorGpu == "nvidia";
+    check child;
+  tablet = let sd = tablet.boot.loader.systemd-boot; in
+    assert tablet.boot.loader.efi.efiSysMountPoint == "/boot/efi";
+    assert !tablet.boot.loader.efi.canTouchEfiVariables;
+    assert sd.installDeviceTree;
+    assert tablet.hardware.deviceTree.name == "qcom/sm8150-xiaomi-nabu.dtb";
+    assert sd.extraFiles ? "EFI/systemd/drivers/GopRotate_aa64.efi";
+    assert sd.extraFiles ? "EFI/Android/Reboot2Android.efi";
+    assert builtins.elem "efi /EFI/Android/Reboot2Android.efi"
+      (arm.inputs.nixpkgs.lib.splitString "\n" sd.extraEntries."android.conf");
+    check tablet;
+}

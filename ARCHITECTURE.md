@@ -42,6 +42,7 @@ As of 2026-12-25, the status below describes the `refactor!` branch and its pend
 | Abstract configuration and definition layer | `definition/` |
 | Host layer | `hosts/<config.my.hostname>/` |
 | System layer | `modules/system/` |
+| Bootloader layer, part of the system layer | `modules/system/bootloader/<config.my.bootloader>/` |
 | Home layer | `modules/home/` |
 | User layer | `modules/home/<config.my.username>/` |
 | Desktop layer | `modules/desktop/` |
@@ -60,6 +61,7 @@ The definition layer is the only place that defines `my.*` options. Other layers
 | Option | Definition | Type and default |
 |---|---|---|
 | `config.my.hostname` | Unique installation identifier, matching the host directory | string, required |
+| `config.my.bootloader` | Installer selected by hosts importing the bootloader layer | enum `systemd-boot`, `grub`, no default |
 | `config.my.username` | Owner user | string, required |
 | `config.my.userlist` | Multi-user list under one `users` group | list of string, default `[ ]` |
 | `config.my.admins` | Administrator list granted `wheel` | list of string, default `[ my.username ]` |
@@ -84,6 +86,7 @@ Values supplied by layers use `provide.my.*`. The definition layer currently dec
 | Option | Definition | Type and default |
 |---|---|---|
 | `provide.my.compositorCandidates` | Compositors provided by the selected desktop layer | list of strings, default `[ ]` |
+| `provide.my.bootProfiles` | Ordered desktop IDs and titles with GPU choices mapped to direct specialisations or the base system | list of submodules, default `[ ]` for the native menu |
 | `provide.my.loginManagerCandidates` | Login managers provided by the selected desktop layer | list of strings, default `[ ]` |
 | `provide.my.compositorDisplayProtocol` | Protocol declared by the selected compositor | nullable string, default `null` |
 | `provide.my.loginManagerDisplayProtocol` | Protocol declared by the selected login manager | nullable string, default `null` |
@@ -155,6 +158,13 @@ Values supplied by layers use `provide.my.*`. The definition layer currently dec
 - Cross-layer references: system modules may provide user declarations.
 - Structure: user creation lives in `modules/system/users.nix`, and Home Manager wiring lives in `modules/core.nix`.
 - Constraints: desktop-independent Home Manager imports belong in `modules/core.nix`. Desktop-specific services and activation steps must stay in desktop layers.
+
+### Bootloader layer
+
+- Path: `modules/system/bootloader/`, a sublayer of the system layer. Hosts import this entry point and select `my.bootloader`. Both implementations are imported statically, only the selected installer is enabled.
+- Hosts own disk and firmware constraints, ESP paths, device trees, extra EFI assets and the available boot combinations. The bootloader never imports a desktop, chooses a login manager or changes a render device.
+- The systemd-boot backend exposes the native generation menu. The GRUB backend can group existing boot targets by desktop and remember the desktop and its render choice independently of generation numbers. The first available desktop and variant are the defaults. The base system and direct specialisations must already exist in the host configuration.
+- Switching installers must not remove the previous EFI loader, its menu or its firmware entry. EFI GRUB does not take over the removable path or modify NVRAM. Selecting an installer does not select a firmware boot target. Preserve a known working system closure independently of generation garbage collection before a migration.
 
 ### Home layer
 

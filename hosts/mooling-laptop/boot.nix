@@ -1,11 +1,11 @@
-{ pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 {
-  boot.loader = {
-    efi.canTouchEfiVariables = true;
-    systemd-boot.enable = true;
-    systemd-boot.configurationLimit = 10;
-  };
+  imports = [ ../../modules/system/bootloader ];
+
+  my.bootloader = "systemd-boot";
+  boot.loader.efi.canTouchEfiVariables = lib.mkIf (config.my.bootloader == "systemd-boot") true;
+  boot.loader.grub.efiSupport = lib.mkIf (config.my.bootloader == "grub") true;
 
   # Emulate aarch64 via qemu-user + binfmt so Nix can build with
   # buildPlatform = aarch64 (native hash) and pull prebuilt aarch64

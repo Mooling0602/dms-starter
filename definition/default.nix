@@ -21,6 +21,8 @@ let
     && builtins.match "[a-z0-9]([a-z0-9-]*[a-z0-9])?" name != null;
 in
 {
+  imports = [ ./bootloader.nix ];
+
   options.my = {
     hostname = lib.mkOption {
       type = lib.types.str;

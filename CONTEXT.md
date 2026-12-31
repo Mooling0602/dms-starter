@@ -4,13 +4,14 @@ This file records the repository layout, current design decisions, and operation
 
 ## Repository map
 
-- `hosts/<hostname>/`: machine-specific configuration. The directory name is injected as `hostname` and must match `my.hostname`. Each host declares its owner in `my.username`, selects a static desktop binding in `let desktop`, and controls graphical modules with a static `let noDisplay` binding. Host-authored boot declarations, including the boot loader and host-specific kernel, driver, resume, and emulation settings, live in `hosts/<hostname>/boot.nix`, imported directly by the host.
+- `hosts/<hostname>/`: machine-specific configuration. The directory name is injected as `hostname` and must match `my.hostname`. Each host declares its owner in `my.username`, selects a static desktop binding in `let desktop`, and controls graphical modules with a static `let noDisplay` binding. Each host imports its own `boot.nix` to select `my.bootloader` and declare device-specific firmware, kernel, driver, resume, and emulation settings.
 - `platforms/default.nix`: maps `x86_64-linux` to the repository root (`mooling-laptop`, `vmware`) and `aarch64-linux` to `platforms/aarch64-linux/` (`mooling-mipad5`). Each entry has a generated `flake.nix` and an independent `flake.lock`.
 - `inputs.nix`: merges shared declarations and explicit fragment paths with the additional paths in `platforms/<system>/inputs.nix`. Duplicate names are errors.
 - `flake-file.nix`: generates each entry and discovers hosts with `default.nix`, filtering by `hosts/<hostname>/meta.nix`'s `system` before evaluating modules. It defaults `nixpkgs.hostPlatform` to the target and passes `hostname` and `inputs` through `specialArgs`.
 - `outputs.nix`: evaluates the shared flake-file module without flake-parts. Both entries expose `write-flake` and `check-flake-file` for either maintenance system, but only `nixosConfigurations` for the target. `write-inputs` would overwrite the shared inventory and is not exposed.
 - `definition/`: top-level definition layer. `definition/default.nix` declares the abstract options, defaults, assertions, and warnings; its offline option checks live under `definition/tests/`.
 - `modules/system/`: system-wide modules shared by all users and desktops.
+- `modules/system/bootloader/`: system sublayer selecting the `systemd-boot/` or `grub/` installer. Its public selector and internal profile contract live in `definition/bootloader.nix`.
 - `modules/home/`: desktop-independent Home Manager integration. `modules/home/defaults/` holds shared defaults, and `modules/home/<username>/` holds personal configuration.
 - `modules/desktop/<desktop>/`: desktop layers. Each layer owns its `compositor/` and `login-manager/` sublayers.
 - `modules/optional/`: composable feature modules. Their scope is determined by the importing host, desktop, or user layer.
@@ -34,6 +35,14 @@ The tablet uses a 270 degree transform on `DSI-1` in both Umbriel and Noctalia G
 Nix resolves literal inputs before module evaluation. Keep each `input.nix` fragment beside its owner and list it explicitly. NvChad keeps `nvcfg` and `nix4nvchad` together in `apps/nvchad/input.nix`. `dw-proton` lives in `apps/dw-proton/input.nix` because it is an application input, while `modules/optional/gaming.nix` consumes it. The DMS layer keeps `dms`, `dgop`, `danksearch`, and `dankcalendar` in `modules/desktop/dms/input.nix`; `dgop` is retained for the DMS desktop layer. `apps/deepseek-harness/input.nix` owns `deepseek-harness-linux`, whose `dsh` and `dsh-desktop` packages are exposed by `overlays/custom-packages.nix`. `apps/llm-agents/input.nix` owns the AI tool source `llm-agents`, which provides `pi`, `opencode`, and `opencode-desktop`; it belongs in the application layer even though it is a package source because it only serves AI tools. `apps/aagl/input.nix` owns `aagl`, whose anime game launcher overlay is included by `overlays/default.nix` and provides `sleepy-launcher` and related packages. `apps/zen-browser/input.nix` owns `zen-browser`, exposed by `overlays/custom-packages.nix`. Shared infrastructure (`nixpkgs`, `home-manager`, and the `flake-file` generator), the shared compositor package source `niri`, and the general package source `nix-packages` remain in `inputs.nix`.
 
 `apps/axolotl-launcher/input.nix` selects a stable release of the official Axolotl Launcher Git flake with its submodules and upstream dependency pins. `overlays/custom-packages.nix` exposes its default package as `axolotl-launcher`. Home Manager installs it for `mooling` on graphical hosts, where `modules/system/nix.nix` enables the official `axlmc` cache.
+
+## Bootloader selection and recovery
+
+The laptop and tablet use systemd-boot with ten generations. The tablet owns its ESP mount, disabled EFI variable writes, DTB, rotation driver and Android entry. VMware keeps BIOS GRUB on `/dev/sda` with the native menu. Run `nix eval --offline --impure --json --file tests/systemd-boot-eval.nix` from the repository root to check the two systemd-boot hosts without activation.
+
+On the laptop, only `my.bootloader` in `hosts/mooling-laptop/boot.nix` selects the backend. `compositor-gpu.nix` advertises the selected desktop's NVIDIA specialisation followed by the Intel base. This does not build additional desktops. The unverified GRUB profile renderer uses the native current generation's Linux commands and retains native entries for recovery. It saves `last_desktop` and `last_gpu_<id>` in grubenv only for ordinary profile choices, not for history or one-time boots. No profiles means no menu customization.
+
+Keep Secure Boot disabled on the laptop. Do not change firmware or hardware. EFI GRUB uses a separate vendor directory, not the systemd-boot or removable path, and does not change firmware entries or order. Changing the selector alone does not register GRUB in firmware. Before any real migration, separately protect a tested system closure referenced by the old menu from weekly garbage collection and confirm the old firmware entry remains selectable. Leaving EFI files in place does not pin Nix store paths.
 
 ## Layering and Home Manager wiring
 

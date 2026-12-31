@@ -12,6 +12,12 @@
 
 ## 主机配置例外
 
+### 笔记本引导加载器迁移与 GRUB 组合菜单
+
+- **原因：** [NixOS GRUB 安装器](https://github.com/NixOS/nixpkgs/blob/c4761e97a7a1/nixos/modules/system/boot/loader/grub/install-grub.pl#L462-L606) 将当前启动项平铺展示。`modules/system/bootloader/grub/menu.py` 复用标记范围内的 Linux 启动指令来生成桌面快捷入口。上游正式接口支持相同的分组、默认项和各桌面独立偏好后，替换这段适配逻辑。更新 Nixpkgs 时复查启动项格式与安装器参数。
+- **恢复：** 保持安全启动关闭，不修改硬件或固件。迁移前检查 `bootctl --no-pager list` 和 `nix-store -q --roots /nix/var/nix/profiles/system`。切换前用独立的垃圾回收根保留一份已验证可启动的旧菜单目标。即使 EFI 文件仍在，每周清理旧世代也可能使旧菜单失效。不得删除另一套加载器或覆盖其回退路径。
+- **验证：** 当前后端使用 `nix eval --offline --impure --json --file tests/systemd-boot-eval.nix`。GRUB 尚未验证。部署前先对生成的测试菜单运行 `grub-script-check grub.cfg`，再在隔离的 EFI 虚拟机中验证选择、单次启动、恢复与世代变更。
+
 ### 平板内核、固件和输入设备
 
 - **来源：** `hosts/mooling-mipad5/input.nix` 固定 [nabu-system](https://github.com/Mooling0602/nabu-nixos-wm/tree/f1e7199f9faad625d4ffa7af666b149f6154d621)，供 `hardware.nix` 使用带补丁的 `6.17.0-sm8150` 内核和设备固件。保留原平板的 ARM 锁文件，包括系统 Nixpkgs `c4761e97a7a1`，不跟随 x86 更新。平板禁用仅支持 x86 的 thermald。

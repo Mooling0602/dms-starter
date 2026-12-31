@@ -42,6 +42,7 @@
 | 抽象配置模块 config & 定义层 | `definition/` |
 | 机器层 Host Layer | `hosts/<config.my.hostname>/` |
 | 系统层 System Layer | `modules/system/` |
+| 引导加载器层 Bootloader Layer，属于系统层 | `modules/system/bootloader/<config.my.bootloader>/` |
 | Home Layer | `modules/home/` |
 | User Layer | `modules/home/<config.my.username>/` |
 | 桌面环境层（简称桌面层） Desktop Layer | `modules/desktop/` |
@@ -60,6 +61,7 @@
 | 选项 | 定义 | 类型与默认 |
 |---|---|---|
 | `config.my.hostname` | 系统安装的唯一识别单元，以主机名为准 | string，无默认，必填 |
+| `config.my.bootloader` | 导入引导加载器层的主机选择的安装器 | 枚举 `systemd-boot`、`grub`，无默认值 |
 | `config.my.username` | 默认的 owner 主用户 | string，无默认，必填 |
 | `config.my.userlist` | 在单一 `users` 用户组下支持的多用户列表 | list of string，默认 `[ ]` |
 | `config.my.admins` | 授予 `wheel` 权限的管理员列表 | list of string，默认 `[ my.username ]` |
@@ -79,11 +81,12 @@
 
 ### 层内部选项
 
-层提供的内部选项放在 `provide.my.*`，不放在 `my.*`。以下选项目前由定义层集中定义，由相应桌面层或子层提供值：
+层提供的内部选项放在 `provide.my.*`，不放在 `my.*`。以下选项由定义层集中定义，由主机或相应实现层提供值：
 
 | 选项 | 定义 | 类型与默认 |
 |---|---|---|
 | `provide.my.compositorCandidates` | 所选桌面层提供的合成器集合 | string 列表，默认 `[ ]` |
+| `provide.my.bootProfiles` | 按优先级排列的桌面标识、标题与显卡选择，映射至直接特化或基础系统 | 子模块列表，默认 `[ ]` 使用原生菜单 |
 | `provide.my.loginManagerCandidates` | 所选桌面层提供的登录管理器集合 | string 列表，默认 `[ ]` |
 | `provide.my.compositorDisplayProtocol` | 所选合成器声明的协议 | string 或 null，默认 null |
 | `provide.my.loginManagerDisplayProtocol` | 所选登录管理器声明的协议 | string 或 null，默认 null |
@@ -159,6 +162,13 @@
 - 交叉引用：该层可提供的声明：User Layer（用户层）。
 - 结构：用户创建在 `modules/system/users.nix`，Home Manager 接线在 `modules/core.nix`。
 - 实现约束：桌面无关的 Home Manager 接线放在 `modules/core.nix` 的 `home-manager.users.<name>.imports`，桌面专属模块不得写进这里。
+
+### 引导加载器层 Bootloader Layer
+
+- 模块路径：`modules/system/bootloader/`，是系统层的子层。主机导入此入口并设置 `my.bootloader`。两种实现均静态导入，只启用所选安装器。
+- 主机负责磁盘与固件限制、EFI 分区挂载点、设备树、额外 EFI 资源和可启动组合。引导加载器不导入桌面、不选择登录管理器，也不修改渲染设备。
+- systemd-boot 使用原生世代菜单。GRUB 可按桌面分组已有的启动目标，分别记忆桌面及其渲染选择，不记录世代号。首个可用桌面和首个可用变体为默认值。基础系统和直接特化必须已在主机配置中定义。
+- 切换安装器不得删除旧的 EFI 引导程序、菜单或固件启动项。EFI GRUB 不接管可移动设备回退路径，也不改写 NVRAM。选择安装器不等于选择固件启动目标。迁移前应独立保留一份已验证可用的系统闭包，避免世代垃圾清理使旧入口失效。
 
 ### Home Layer
 

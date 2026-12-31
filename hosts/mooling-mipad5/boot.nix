@@ -11,6 +11,9 @@ let
   efiFiles = "${dualboot}/nabu-fedora-dualboot-efi/boot/efi/EFI";
 in
 {
+  imports = [ ../../modules/system/bootloader ];
+  my.bootloader = "systemd-boot";
+
   # == Filesystems ===========================================================
   # Match the current tablet layout: UFS root on the `linux` partition and the
   # ESP on `esp`.
@@ -43,9 +46,7 @@ in
   };
 
   boot.loader.systemd-boot = {
-    enable = true;
     installDeviceTree = true;
-    configurationLimit = 10;
     extraFiles = {
       "EFI/systemd/drivers/GopRotate_aa64.efi" = "${efiFiles}/BOOT/drivers_aa64/GopRotate_aa64.efi";
       "EFI/Android/Reboot2Android.efi" = "${efiFiles}/Android/Reboot2Android.efi";
