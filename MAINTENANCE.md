@@ -26,8 +26,17 @@ This document records configuration that depends on upstream fixes, external pat
 
 ### Tablet kernel, firmware and input devices
 
-- **Source:** `hosts/mooling-mipad5/input.nix` pins [nabu-system](https://github.com/Mooling0602/nabu-nixos-wm/tree/f1e7199f9faad625d4ffa7af666b149f6154d621) for the patched `6.17.0-sm8150` kernel and device firmware in `hardware.nix`. Keep the original ARM lock, including system Nixpkgs `c4761e97a7a1`, independent of x86. The tablet disables the x86 thermal daemon.
-- **Review:** Before advancing ARM pins, compare the build plan with the intended caches using `nix build --dry-run --no-link --no-update-lock-file '.?dir=platforms/aarch64-linux#nixosConfigurations.mooling-mipad5.config.system.build.toplevel'`. Check for unexpected kernel or application rebuilds. Replace `nabu-system` only when an alternative boots with working firmware, display, touch and wireless support.
+- **Source:** Use the [nabu profile and CI package](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/tree/9d7cd1926c4a6fc1537bdd7c8212a5635eb685d1) for `7.3.11-krjy` until an upstream kernel supports this board. UFS, the panel and backlight are built in. Do not apply the 6.17 patches. Match the PMIC RTC by name, not index. Retain [nabu-system](https://github.com/Mooling0602/nabu-nixos-wm/tree/f1e7199f9faad625d4ffa7af666b149f6154d621) until replacement firmware and utilities pass [device tests](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/blob/9d7cd1926c4a6fc1537bdd7c8212a5635eb685d1/TESTING.md). Keep one set of remoteproc and Wi-Fi shutdown services. The tablet disables the x86 thermal daemon.
+- **First build:** The new cache settings are not active yet. Pass these extra options to the first build too. Stop if the CI kernel itself would build. Generating the kernel config for ASLR and assembling modules are separate steps.
+
+  ```sh
+  nix build --dry-run --no-link --no-update-lock-file \
+    --option extra-substituters https://xiaomi-nabu.cachix.org \
+    --option extra-trusted-public-keys 'xiaomi-nabu.cachix.org-1:66LXnj7giR9gWfY0T6RXw2ijLx9ebTMsPdxvdD9A5cQ=' \
+    '.?dir=platforms/aarch64-linux#nixosConfigurations.mooling-mipad5.config.system.build.toplevel'
+  ```
+
+- **Boot gate:** Keep the working 6.17 generation, its EFI files and an independent recovery path. Protect the generation from weekly GC before changing the system profile. Compare `df -B1 /boot/efi` with the actual new Image, initrd and single matching DTB, not the compressed cache size. Recheck lid wake, Wi-Fi on warm reboot, the RTC and speaker controls before relying on the new kernel.
 - **Touchpad:** Nixpkgs lacks [TouchpadEmulator](https://gitlab.com/CalcProgrammer1/TouchpadEmulator). `apps/touchpad-emulator/` packages revision `aa6a4871` and starts it with `--rotation-override 90` for the panel's 270 degree transform. Replace the local package when Nixpkgs provides it, or remove the optional import if no longer needed.
 - **Verification:** On the tablet, check `test -w /dev/uinput` and launch TouchpadEmulator. Test taps, scrolling, pointer direction and volume keys. The rotation was tested under Niri, not Umbriel.
 

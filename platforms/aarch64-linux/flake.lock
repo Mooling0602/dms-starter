@@ -460,6 +460,22 @@
         "type": "github"
       }
     },
+    "nabu": {
+      "locked": {
+        "lastModified": 1798694660,
+        "narHash": "sha256-JnoUZbgbpGS2aSvEEmdBnznzB7N5mAU/vANbi/n4gtQ=",
+        "owner": "Mooling0602",
+        "repo": "nixos-hardware-xiaomi-nabu",
+        "rev": "9d7cd1926c4a6fc1537bdd7c8212a5635eb685d1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Mooling0602",
+        "repo": "nixos-hardware-xiaomi-nabu",
+        "rev": "9d7cd1926c4a6fc1537bdd7c8212a5635eb685d1",
+        "type": "github"
+      }
+    },
     "nabu-system": {
       "inputs": {
         "codex-desktop-linux": "codex-desktop-linux",
@@ -768,6 +784,7 @@
         "home-manager": "home-manager",
         "linuxqq-wayland-fix": "linuxqq-wayland-fix",
         "llm-agents": "llm-agents",
+        "nabu": "nabu",
         "nabu-system": "nabu-system",
         "niri": "niri",
         "nix-packages": "nix-packages",

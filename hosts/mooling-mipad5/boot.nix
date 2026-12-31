@@ -60,39 +60,11 @@ in
 
   boot.loader.timeout = 5;
 
-  # Build the nabu device tree so systemd-boot installs it to the ESP.
-  hardware.deviceTree = {
-    enable = true;
-    name = "qcom/sm8150-xiaomi-nabu.dtb";
-  };
-
   # == Initrd ================================================================
-  # Generic initramfs with forced UFS drivers for the off-device-built image.
-  # The nabu kernel intentionally has no PC-oriented AHCI/PATA/NVMe modules.
-  boot.initrd.includeDefaultModules = false;
+  # The board profile selects the kernel's DTB and adds early GPU firmware.
+  # UFS, MSM, the panel and the backlight are built into 7.3.11-krjy.
   boot.initrd.systemd.tpm2.enable = false;
   systemd.tpm2.enable = false;
-  boot.initrd.availableKernelModules = [
-    "ufs_qcom"
-    "ufshcd_pltfrm"
-    "ufshcd_core"
-    "drm"
-    "drm_kms_helper"
-    "msm"
-    "panel_novatek_nt36523"
-    "ktz8866"
-  ];
-  boot.initrd.kernelModules = [
-    "ufs_qcom"
-    "ufshcd_pltfrm"
-  ];
-  # MSM DRM is built in, so module-closure firmware discovery misses the
-  # Adreno blobs; include them explicitly for the early display stack.
-  boot.initrd.extraFirmwarePaths = [
-    "qcom/a630_sqe.fw"
-    "qcom/a640_gmu.bin"
-    "qcom/sm8150/xiaomi/nabu/a640_zap.mbn"
-  ];
 
   # == Kernel command line and diagnostics ==================================
   boot.consoleLogLevel = 7;

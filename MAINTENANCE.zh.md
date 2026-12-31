@@ -26,8 +26,17 @@
 
 ### 平板内核、固件和输入设备
 
-- **来源：** `hosts/mooling-mipad5/input.nix` 固定 [nabu-system](https://github.com/Mooling0602/nabu-nixos-wm/tree/f1e7199f9faad625d4ffa7af666b149f6154d621)，供 `hardware.nix` 使用带补丁的 `6.17.0-sm8150` 内核和设备固件。保留原平板的 ARM 锁文件，包括系统 Nixpkgs `c4761e97a7a1`，不跟随 x86 更新。平板禁用仅支持 x86 的 thermald。
-- **复查：** 更新 ARM 输入前，用目标缓存运行 `nix build --dry-run --no-link --no-update-lock-file '.?dir=platforms/aarch64-linux#nixosConfigurations.mooling-mipad5.config.system.build.toplevel'`，对比构建计划，检查是否意外重编译内核或应用。替代方案能启动且固件、显示、触摸和无线网络都正常后，才能替换 `nabu-system`。
+- **来源：** 在上游内核支持本机前，使用 [nabu 硬件模块和 CI 内核包](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/tree/9d7cd1926c4a6fc1537bdd7c8212a5635eb685d1) 提供 `7.3.11-krjy`。UFS、面板和背光驱动已内建，不叠加 6.17 补丁。按名称而非序号匹配 PMIC RTC。替代固件和工具通过[真机验收](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/blob/9d7cd1926c4a6fc1537bdd7c8212a5635eb685d1/TESTING.zh.md)前，保留 [nabu-system](https://github.com/Mooling0602/nabu-nixos-wm/tree/f1e7199f9faad625d4ffa7af666b149f6154d621)。协处理器和 Wi-Fi 关机服务各保留一套。平板禁用仅支持 x86 的 thermald。
+- **首次构建：** 新的缓存设置尚未生效，首次实际构建也要附加以下两项缓存选项。如果计划编译 CI 内核本身，请停下检查。为 ASLR 生成内核配置、整理模块是独立步骤。
+
+  ```sh
+  nix build --dry-run --no-link --no-update-lock-file \
+    --option extra-substituters https://xiaomi-nabu.cachix.org \
+    --option extra-trusted-public-keys 'xiaomi-nabu.cachix.org-1:66LXnj7giR9gWfY0T6RXw2ijLx9ebTMsPdxvdD9A5cQ=' \
+    '.?dir=platforms/aarch64-linux#nixosConfigurations.mooling-mipad5.config.system.build.toplevel'
+  ```
+
+- **启动前：** 保留可用的 6.17 系统代、对应 EFI 文件和独立恢复途径。在更改系统 profile 前，防止每周自动清理删除回退代。用 `df -B1 /boot/efi` 对照新 Image、initrd 和单个配套 DTB 的实际大小，不用缓存压缩大小估算。确认开盖唤醒、热重启 Wi-Fi、RTC 和扬声器控制正常后再依赖新内核。
 - **触摸板：** Nixpkgs 尚未提供 [TouchpadEmulator](https://gitlab.com/CalcProgrammer1/TouchpadEmulator)。`apps/touchpad-emulator/` 打包提交 `aa6a4871`，针对面板的 270 度旋转使用 `--rotation-override 90` 启动。Nixpkgs 收录后替换本地包，不再需要该功能时移除可选导入。
 - **验证：** 在平板上运行 `test -w /dev/uinput`，启动 TouchpadEmulator，检查点按、滚动、指针方向和音量键。旋转参数仅在 Niri 下验证过，仍需在 Umbriel 下复查。
 

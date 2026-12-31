@@ -43,7 +43,7 @@ in
       exclusive = owner: other: names:
         builtins.all (name: builtins.hasAttr name owner.inputs && !(builtins.hasAttr name other.inputs)) names;
     in
-    assert exclusive arm x86 [ "nabu-system" "nyanpasu" "nyanpasu-nixpkgs" ];
+    assert exclusive arm x86 [ "nabu" "nabu-system" "nyanpasu" "nyanpasu-nixpkgs" ];
     assert exclusive x86 arm [ "codex-desktop" "deepseek-harness-linux" ];
     true;
   tablet-desktop =
@@ -55,7 +55,18 @@ in
     assert !(user.systemd.user.services ? wps-update-dialog-guard);
     assert config.programs.umbriel.package.drvPath == upstream.default.drvPath;
     assert config.programs.umbriel.portalPackage.drvPath == upstream.xdg-desktop-portal-umbriel.drvPath;
-    assert config.boot.kernelPackages.kernel.drvPath == arm.inputs.nabu-system.nixosConfigurations.nabu.config.boot.kernelPackages.kernel.drvPath;
+    true;
+  tablet-kernel =
+    let
+      ci = arm.inputs.nabu.packages.aarch64-linux.kernel;
+      kernel = config.boot.kernelPackages.kernel;
+      loader = config.boot.bootspec.extensions."org.nixos.systemd-boot";
+    in
+    assert kernel.drvPath == ci.drvPath && kernel.modDirVersion == "7.3.11-krjy";
+    assert config.boot.loader.systemd-boot.installDeviceTree;
+    assert loader.devicetree == "${ci}/dtbs/qcom/sm8150-xiaomi-nabu.dtb";
+    assert !config.boot.initrd.includeDefaultModules;
+    assert builtins.elem "https://xiaomi-nabu.cachix.org" config.nix.settings.extra-substituters;
     true;
   tablet-keyring =
     let

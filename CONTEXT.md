@@ -28,7 +28,7 @@ This file records the repository layout, current design decisions, and operation
 
 Run `nix run .#write-flake` for x86 or `nix run '.?dir=platforms/aarch64-linux#write-flake'` for ARM from the repository root. Regenerate both after shared input or metadata changes. Stage the sources and generated files, and review each lock separately as described in [MAINTENANCE.md](MAINTENANCE.md). Never copy the root lock over the tablet lock.
 
-The ARM entry preserves the original tablet pins, including system Nixpkgs `c4761e97a7a1`. `hosts/mooling-mipad5/input.nix` supplies `nabu-system` for the kernel and firmware, not the application set. Its transitive Codex lock entry does not install Codex. Only the x86 inventory lists the Codex Desktop and DeepSeek Harness fragments. Only ARM adds the tablet and Nyanpasu fragments.
+The ARM entry preserves the original tablet pins, including system Nixpkgs `c4761e97a7a1`. `hosts/mooling-mipad5/input.nix` supplies `nabu` for the hardware profile, CI kernel and matching DTB. `nabu-system` still supplies firmware and device utilities, not the kernel or application set. Its transitive Codex lock entry does not install Codex. Only the x86 inventory lists the Codex Desktop and DeepSeek Harness fragments. Only ARM adds the tablet and Nyanpasu fragments.
 
 The tablet uses a 270 degree transform on `DSI-1` in both Umbriel and Noctalia Greeter, with session scale 2 and an explicit `ktz8866-backlight` mapping. Its graphical configuration alone adds the oo7 prompt helper and adjusts `passwd` PAM ordering. Fresh installations need a separately configured login method. No initial tablet password is supplied.
 

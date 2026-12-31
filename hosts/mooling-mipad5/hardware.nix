@@ -1,36 +1,39 @@
 { config, lib, pkgs, inputs, ... }:
 
 let
-  # Device-specific packages and the already-built kernel closure come from
-  # the pinned NixOS-for-nabu snapshot (see ./input.nix).
-  nabu = inputs.nabu-system.nixosConfigurations.nabu;
-  nabuPkgs = nabu.pkgs;
+  nabuPkgs = inputs.nabu-system.nixosConfigurations.nabu.pkgs;
+  kernel = inputs.nabu.packages.aarch64-linux.kernel;
 in
 {
+  imports = [ inputs.nabu.nixosModules.xiaomi-pad-5 ];
+
   # == Platform ==============================================================
-  nixpkgs.hostPlatform = "aarch64-linux";
   nixpkgs.flake.setNixPath = false;
   nixpkgs.flake.setFlakeRegistry = false;
 
   # == Kernel ================================================================
-  # Reuse the evaluated kernelPackages from the running generation. The
-  # kernel derivation (v6.17.0-sm8150, nixos-for-nabu patches included) is
-  # already in /nix/store, so no kernel compile is needed.
-  boot.kernelPackages = lib.mkForce nabu.config.boot.kernelPackages;
+  # Use the CI derivation, not a rebuild with the host overlays or 6.17 patches.
+  boot.kernelPackages = pkgs.linuxPackagesFor kernel;
+  assertions = [
+    {
+      assertion = config.boot.kernelPackages.kernel.drvPath == kernel.drvPath;
+      message = "The nabu kernel differs from the pinned CI package. Check kernel patches and overrides.";
+    }
+  ];
+  nix.settings = {
+    extra-substituters = [ "https://xiaomi-nabu.cachix.org" ];
+    extra-trusted-public-keys = [ "xiaomi-nabu.cachix.org-1:66LXnj7giR9gWfY0T6RXw2ijLx9ebTMsPdxvdD9A5cQ=" ];
+  };
 
   # == Firmware ==============================================================
   # Use the same firmware set as the running generation: the full
   # linux-firmware plus the device blobs package (WCN3990 ath10k, Adreno 640,
   # ADSP/CDSP/modem/venus, CS35L41 and NT36523 firmware).
   hardware.enableRedistributableFirmware = false;
-  hardware.wirelessRegulatoryDatabase = true;
   hardware.firmware = [
     nabuPkgs.linux-firmware
     nabuPkgs.xiaomi-nabu-firmware
   ];
-
-  # Mesa/Vulkan and firmware/udev rules for the Adreno 640 on aarch64.
-  hardware.graphics.enable = lib.mkDefault true;
 
   # == Hardware quirks =======================================================
   # The generic system module enables thermald, which is x86-only and has no
@@ -40,7 +43,7 @@ in
   boot.kernelModules = [ "uinput" ];
 
   services.udev.extraRules = ''
-    SUBSYSTEM=="rtc", KERNEL=="rtc1", SYMLINK+="rtc", OPTIONS+="link_priority=10"
+    SUBSYSTEM=="rtc", ATTR{name}=="rtc-pm8xxx*", SYMLINK+="rtc", OPTIONS+="link_priority=10"
     KERNEL=="uinput", SUBSYSTEM=="misc", MODE="0660", GROUP="input"
   '';
 
@@ -58,8 +61,8 @@ in
   };
 
   # == Qualcomm remoteproc services ==========================================
-  # Linux 6.17 provides the QRTR name service and PD mapper in-kernel; userspace
-  # only runs rmtfs and tqftpserv, matching the Fedora preset.
+  # QRTR and PD mapping are built in. Keep the existing userspace services
+  # instead of also enabling the profile's remoteproc option.
   systemd.services.rmtfs = {
     description = "Qualcomm remotefs service";
     before = [ "NetworkManager.service" ];
