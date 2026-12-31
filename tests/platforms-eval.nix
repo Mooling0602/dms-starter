@@ -84,11 +84,18 @@ in
       profile = pkgs.callPackage (arm.inputs.nabu + "/ucm.nix") { };
       services = config.systemd.user.services;
       ucm = services.wireplumber.environment.ALSA_CONFIG_UCM2;
+      rules = config.services.pipewire.wireplumber.extraConfig."51-nabu-route-volumes"."monitor.alsa.rules";
+      rule = builtins.head rules;
+      volumes = rule.actions.update-props;
     in
     assert config.hardware.xiaomi-nabu.audio.ucmPackage.outPath == profile.outPath;
     assert lib.hasSuffix "/share/alsa/ucm2" ucm;
     assert services.pipewire.environment.ALSA_CONFIG_UCM2 == ucm;
     assert !(config.environment.etc ? "xdg/wireplumber/wireplumber.conf.d/51-nabu-speaker.conf");
+    assert builtins.length rules == 1;
+    assert rule.matches == [ { "device.name" = "alsa_card.platform-sound"; } ];
+    assert volumes."device.routes.default-sink-volume" == 0.25 * 0.25 * 0.25;
+    assert volumes."device.routes.default-source-volume" == 1.0;
     assert config.systemd.services.nabu-speaker-route.enable;
     true;
   tablet-keyring =

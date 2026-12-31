@@ -89,6 +89,20 @@ in
   # playback TDM route and the four CS35L41 amplifiers.
   hardware.xiaomi-nabu.audio.ucmPackage = pkgs.callPackage (inputs.nabu + "/ucm.nix") { };
 
+  # WirePlumber falls back to the card's sink volume for new input routes.
+  # Set both defaults in linear units and leave saved route choices alone.
+  services.pipewire.wireplumber.extraConfig."51-nabu-route-volumes" = {
+    "monitor.alsa.rules" = [
+      {
+        matches = [ { "device.name" = "alsa_card.platform-sound"; } ];
+        actions.update-props = {
+          "device.routes.default-sink-volume" = 0.015625; # 25% cubed
+          "device.routes.default-source-volume" = 1.0;
+        };
+      }
+    ];
+  };
+
   systemd.services.nabu-speaker-route = {
     description = "Enable nabu speaker route (CS35L41)";
     wantedBy = [ "multi-user.target" ];
