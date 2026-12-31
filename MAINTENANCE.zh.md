@@ -26,7 +26,8 @@
 
 ### 平板内核、固件和输入设备
 
-- **来源：** 在上游内核支持本机前，使用 [nabu 硬件模块和 CI 内核包](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/tree/9d7cd1926c4a6fc1537bdd7c8212a5635eb685d1) 提供 `7.3.11-krjy`。UFS、面板和背光驱动已内建，不叠加 6.17 补丁。按名称而非序号匹配 PMIC RTC。替代固件和工具通过[真机验收](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/blob/9d7cd1926c4a6fc1537bdd7c8212a5635eb685d1/TESTING.zh.md)前，保留 [nabu-system](https://github.com/Mooling0602/nabu-nixos-wm/tree/f1e7199f9faad625d4ffa7af666b149f6154d621)。协处理器和 Wi-Fi 关机服务各保留一套。平板禁用仅支持 x86 的 thermald。
+- **来源：** 在上游内核支持本机前，使用 [nabu 硬件模块和 CI 内核包](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/tree/5eb147561b8ad0e54da554e9f650af65099055a8) 提供 `7.3.11-krjy`。UFS、面板和背光驱动已内建，不叠加 6.17 补丁。按名称而非序号匹配 PMIC RTC。替代固件和工具通过[真机验收](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/blob/5eb147561b8ad0e54da554e9f650af65099055a8/TESTING.zh.md)前，保留 [nabu-system](https://github.com/Mooling0602/nabu-nixos-wm/tree/f1e7199f9faad625d4ffa7af666b149f6154d621)。协处理器和 Wi-Fi 关机服务各保留一套。平板禁用仅支持 x86 的 thermald。
+- **Wi-Fi：** 两版内核都显示 `7.3.11-krjy`。首版缺少 `CONFIG_CRYPTO_MD5`，导致 iwd 报 `No HMAC(MD5) support found` 后退出。启动新系统代后，在已知热点附近依次执行 `zgrep '^CONFIG_CRYPTO_MD5=y$' /proc/config.gz`、`systemctl is-active iwd` 和 `nmcli device wifi list --rescan yes`。
 - **首次构建：** 新的缓存设置尚未生效，首次实际构建也要附加以下两项缓存选项。如果计划编译 CI 内核本身，请停下检查。为 ASLR 生成内核配置、整理模块是独立步骤。
 
   ```sh
