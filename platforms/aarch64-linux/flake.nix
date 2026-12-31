@@ -19,6 +19,7 @@
       url = "github:AvengeMedia/danksearch";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    deepseek-harness-linux.url = "github:Mooling0602/deepseek-harness-linux";
     dgop = {
       url = "github:AvengeMedia/dgop";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -67,11 +68,6 @@
       url = "github:Mooling0602/NvCfg";
       flake = false;
     };
-    nyanpasu = {
-      url = "github:Mooling0602/nix-packages/20a2ef5b653823870a400a7ab689af7978fc0d2d";
-      inputs.nixpkgs.follows = "nyanpasu-nixpkgs";
-    };
-    nyanpasu-nixpkgs.url = "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1152056.08188e722768/nixexprs.tar.zst";
     umbriel.url = "github:noctalia-dev/umbriel/cachix";
     zen-browser = {
       url = "github:youwen5/zen-browser-flake";

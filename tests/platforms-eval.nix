@@ -43,8 +43,19 @@ in
       exclusive = owner: other: names:
         builtins.all (name: builtins.hasAttr name owner.inputs && !(builtins.hasAttr name other.inputs)) names;
     in
-    assert exclusive arm x86 [ "nabu" "nabu-system" "nyanpasu" "nyanpasu-nixpkgs" ];
-    assert exclusive x86 arm [ "codex-desktop" "deepseek-harness-linux" ];
+    assert exclusive arm x86 [ "nabu" "nabu-system" ];
+    assert exclusive x86 arm [ "codex-desktop" ];
+    assert arm.inputs ? deepseek-harness-linux && x86.inputs ? deepseek-harness-linux;
+    true;
+  tablet-dsh =
+    let
+      user = config.home-manager.users.${config.my.username};
+      upstream = arm.inputs.deepseek-harness-linux.packages.aarch64-linux;
+      installed = map (p: p.outPath) user.home.packages;
+    in
+    assert builtins.elem upstream.deepseek-harness-git.outPath installed;
+    assert builtins.elem upstream.deepseek-harness-desktop.outPath installed;
+    assert builtins.elem "deepseek-harness" user.programs.noctalia.settings.shell.launcher.pinned;
     true;
   tablet-desktop =
     let
@@ -87,7 +98,7 @@ in
       services = config.systemd.services;
     in
     assert cfg.enable && cfg.service.enable && cfg.service.user == config.my.username;
-    assert cfg.package.outPath == arm.inputs.nyanpasu.packages.aarch64-linux.clash-nyanpasu-nightly.outPath;
+    assert cfg.package.outPath == arm.inputs.nix-packages.packages.aarch64-linux.clash-nyanpasu-nightly.outPath;
     assert config.users.groups.nyanpasu.members == [ config.my.username ];
     assert services ? elaina-nyanpasu-service;
     assert !(services ? mihomo-upnp-bypass) && !(services ? mihomo-ipv6-bypass);

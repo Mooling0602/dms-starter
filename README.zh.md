@@ -138,7 +138,7 @@ Home Manager 根据 `modules/desktop/dms/theme-defaults/settings.json` 和主机
 
 平板配置不提供初始密码。新装平板时，请在首次启动前单独配置账号登录方式。已有账号无需改密。
 
-x86 主机保留 Codex 和 DeepSeek Harness。平板不安装这两项，独立固定内核、固件和 Nyanpasu 版本。`mooling` 缓存提供 Nyanpasu 和 x86 的 DeepSeek Harness 软件包。图形主机为 Axolotl Launcher 启用 `axlmc` 缓存。使用未打补丁的上游 Umbriel 的主机还会启用 `noctalia` 缓存，用于合成器和门户。新的守护进程配置在系统激活后才生效。新增缓存时，为避免首次构建回退到本地编译，请先按[维护说明](MAINTENANCE.zh.md#上游二进制缓存)核对缓存公钥，确认信任维护者后，将相应的 `extra-substituters` 和 `extra-trusted-public-keys` 传给首次构建命令。
+两个平台都安装 DeepSeek Harness 命令行工具，图形环境还会在启动器中提供 DeepSeek Harness 桌面版。Codex 仍仅在 x86 上安装。平板独立固定内核和固件版本。`mooling` 缓存为两个平台提供 Nyanpasu 和 DeepSeek Harness 软件包。图形主机为 Axolotl Launcher 启用 `axlmc` 缓存。使用未打补丁的上游 Umbriel 的主机还会启用 `noctalia` 缓存，用于合成器和门户。新的守护进程配置在系统激活后才生效。新增缓存时，为避免首次构建回退到本地编译，请先按[维护说明](MAINTENANCE.zh.md#上游二进制缓存)核对缓存公钥，确认信任维护者后，将相应的 `extra-substituters` 和 `extra-trusted-public-keys` 传给首次构建命令。
 
 ## 日常使用
 

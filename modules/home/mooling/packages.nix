@@ -13,7 +13,9 @@ in
   ] ++ x86Only [
     claude-code
     codex
-  ] ++ [ pi ] ++ x86Only [ dsh ] ++ [
+  ] ++ [
+    pi
+    dsh
     opencode
     rclone
   ] ++ lib.optionals (!noDisplay) ([
@@ -48,8 +50,10 @@ in
     pebble-mail # Email client
     openfic # AI Novel workspace
     elyterminal # GPU-rendered terminal
-  ] ++ [ startlive ] ++ x86Only [
-    dsh-desktop # DeepSeek Harness Desktop (build from git source)
+  ] ++ [
+    startlive
+    dsh-desktop
+  ] ++ x86Only [
     qoder # AI platform
     qoder-ide # AI IDE
     clawd-on-desk # Nice AI pet in desktop

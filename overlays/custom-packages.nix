@@ -22,7 +22,6 @@ final: prev:
   linuxqq-wayland-fix = inputs.linuxqq-wayland-fix.packages.${final.stdenv.hostPlatform.system}.default.override {
     qqPackage = final.qq;
   };
-} // prev.lib.optionalAttrs (inputs ? deepseek-harness-linux) {
   dsh = inputs.deepseek-harness-linux.packages.${final.stdenv.hostPlatform.system}.deepseek-harness-git;
   dsh-desktop = inputs.deepseek-harness-linux.packages.${final.stdenv.hostPlatform.system}.deepseek-harness-desktop;
 }

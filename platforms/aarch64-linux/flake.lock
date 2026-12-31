@@ -76,7 +76,7 @@
     "codex-desktop-linux": {
       "inputs": {
         "flake-utils": "flake-utils",
-        "nixpkgs": "nixpkgs_3"
+        "nixpkgs": "nixpkgs_4"
       },
       "locked": {
         "lastModified": 1788953062,
@@ -163,6 +163,25 @@
       "original": {
         "owner": "AvengeMedia",
         "repo": "danksearch",
+        "type": "github"
+      }
+    },
+    "deepseek-harness-linux": {
+      "inputs": {
+        "importPnpmLock": "importPnpmLock",
+        "nixpkgs": "nixpkgs_2"
+      },
+      "locked": {
+        "lastModified": 1798631332,
+        "narHash": "sha256-O8k6+hIn7V/dBZxN77c6BL6jT0RBV5aHU6s4mohk0Do=",
+        "owner": "Mooling0602",
+        "repo": "deepseek-harness-linux",
+        "rev": "eeecf01226179c027d549bd250c1aac86a4dd92f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Mooling0602",
+        "repo": "deepseek-harness-linux",
         "type": "github"
       }
     },
@@ -362,7 +381,7 @@
     },
     "flake-utils": {
       "inputs": {
-        "systems": "systems_2"
+        "systems": "systems_3"
       },
       "locked": {
         "lastModified": 1731533236,
@@ -419,6 +438,28 @@
         "type": "github"
       }
     },
+    "importPnpmLock": {
+      "inputs": {
+        "nixpkgs": [
+          "deepseek-harness-linux",
+          "nixpkgs"
+        ],
+        "systems": "systems"
+      },
+      "locked": {
+        "lastModified": 1790096829,
+        "narHash": "sha256-mnjMXjY/fo5OQH/iYNPijIqo0jAb/z7EhHtfXLlzOrs=",
+        "ref": "refs/heads/main",
+        "rev": "ca18d47b0e98a4b51404f69ce5ab51efb6ebc151",
+        "revCount": 31,
+        "type": "git",
+        "url": "https://tangled.org/scrumplex.net/importPnpmLock.nix"
+      },
+      "original": {
+        "type": "git",
+        "url": "https://tangled.org/scrumplex.net/importPnpmLock.nix"
+      }
+    },
     "linuxqq-wayland-fix": {
       "inputs": {
         "nixpkgs": [
@@ -443,8 +484,8 @@
       "inputs": {
         "bun2nix": "bun2nix",
         "flake-parts": "flake-parts",
-        "nixpkgs": "nixpkgs_2",
-        "systems": "systems"
+        "nixpkgs": "nixpkgs_3",
+        "systems": "systems_2"
       },
       "locked": {
         "lastModified": 1798526466,
@@ -481,7 +522,7 @@
         "codex-desktop-linux": "codex-desktop-linux",
         "home-manager": "home-manager_2",
         "nix-flatpak": "nix-flatpak",
-        "nixpkgs": "nixpkgs_4",
+        "nixpkgs": "nixpkgs_5",
         "xwayland-satellite": "xwayland-satellite"
       },
       "locked": {
@@ -579,11 +620,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798512140,
-        "narHash": "sha256-a1WjpM2Ip6fEBMLR1sHVVd18G4h/0orb9OGvlXP4s8w=",
+        "lastModified": 1798702479,
+        "narHash": "sha256-7z5d+Kyf5Mb4C0302EMb6Xg3M6v13hIlGGFDAbenwFw=",
         "owner": "Mooling0602",
         "repo": "nix-packages",
-        "rev": "20a2ef5b653823870a400a7ab689af7978fc0d2d",
+        "rev": "9e197fc2a16895615b85ae21004b032d514138f1",
         "type": "github"
       },
       "original": {
@@ -649,6 +690,19 @@
     },
     "nixpkgs_2": {
       "locked": {
+        "lastModified": 1798271609,
+        "narHash": "sha256-ImXzMF0uU8QIoXfKlrcpfTsa22ICVBPxGHyh2TgRhAQ=",
+        "rev": "08188e72276848880a783b2a36619fe3766f3173",
+        "type": "tarball",
+        "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1152056.08188e722768/nixexprs.tar.zst"
+      },
+      "original": {
+        "type": "tarball",
+        "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst"
+      }
+    },
+    "nixpkgs_3": {
+      "locked": {
         "lastModified": 1797493581,
         "narHash": "sha256-HMxPvn+E8xe2pPmMSAfY5wTMsLiTMo8adcwFCTZ0T9A=",
         "owner": "NixOS",
@@ -663,7 +717,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_3": {
+    "nixpkgs_4": {
       "locked": {
         "lastModified": 1772773019,
         "narHash": "sha256-E1bxHxNKfDoQUuvriG71+f+s/NT0qWkImXsYZNFFfCs=",
@@ -679,7 +733,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_4": {
+    "nixpkgs_5": {
       "locked": {
         "lastModified": 1787900134,
         "narHash": "sha256-VYXO0XZlgj06dxJZRhrD3WoSsvq/c7+/Akyoa22pefw=",
@@ -695,7 +749,7 @@
         "type": "github"
       }
     },
-    "nixpkgs_5": {
+    "nixpkgs_6": {
       "locked": {
         "lastModified": 1798465808,
         "narHash": "sha256-R8a1KR9nCLLKNBob20JM3KihzL5r6rT0UgBOqxfIKhw=",
@@ -708,7 +762,7 @@
         "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.zst"
       }
     },
-    "nixpkgs_6": {
+    "nixpkgs_7": {
       "locked": {
         "lastModified": 1798133650,
         "narHash": "sha256-ejmD5mC0S2N2E7mJDaY4AW9CZSJ1CThjysHPc/swVrg=",
@@ -737,45 +791,13 @@
         "type": "github"
       }
     },
-    "nyanpasu": {
-      "inputs": {
-        "nixpkgs": [
-          "nyanpasu-nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1798512140,
-        "narHash": "sha256-a1WjpM2Ip6fEBMLR1sHVVd18G4h/0orb9OGvlXP4s8w=",
-        "owner": "Mooling0602",
-        "repo": "nix-packages",
-        "rev": "20a2ef5b653823870a400a7ab689af7978fc0d2d",
-        "type": "github"
-      },
-      "original": {
-        "owner": "Mooling0602",
-        "repo": "nix-packages",
-        "rev": "20a2ef5b653823870a400a7ab689af7978fc0d2d",
-        "type": "github"
-      }
-    },
-    "nyanpasu-nixpkgs": {
-      "locked": {
-        "lastModified": 315532800,
-        "narHash": "sha256-ImXzMF0uU8QIoXfKlrcpfTsa22ICVBPxGHyh2TgRhAQ=",
-        "type": "tarball",
-        "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1152056.08188e722768/nixexprs.tar.zst"
-      },
-      "original": {
-        "type": "tarball",
-        "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1152056.08188e722768/nixexprs.tar.zst"
-      }
-    },
     "root": {
       "inputs": {
         "aagl": "aagl",
         "axolotl-launcher": "axolotl-launcher",
         "dankcalendar": "dankcalendar",
         "danksearch": "danksearch",
+        "deepseek-harness-linux": "deepseek-harness-linux",
         "dgop": "dgop",
         "dms": "dms",
         "dw-proton": "dw-proton",
@@ -789,10 +811,8 @@
         "niri": "niri",
         "nix-packages": "nix-packages",
         "nix4nvchad": "nix4nvchad",
-        "nixpkgs": "nixpkgs_5",
+        "nixpkgs": "nixpkgs_6",
         "nvcfg": "nvcfg",
-        "nyanpasu": "nyanpasu",
-        "nyanpasu-nixpkgs": "nyanpasu-nixpkgs",
         "umbriel": "umbriel",
         "zen-browser": "zen-browser"
       }
@@ -863,6 +883,21 @@
     },
     "systems": {
       "locked": {
+        "lastModified": 1681028828,
+        "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
+        "owner": "nix-systems",
+        "repo": "default",
+        "rev": "da67096a3b9bf56a91d16901293e51ba5b49a27e",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nix-systems",
+        "repo": "default",
+        "type": "github"
+      }
+    },
+    "systems_2": {
+      "locked": {
         "lastModified": 1791244623,
         "narHash": "sha256-uuanbkFk8a313Zfrxdcz8Us/yQtaxNnKJtX8v0ZPpd8=",
         "owner": "nix-systems",
@@ -876,7 +911,7 @@
         "type": "github"
       }
     },
-    "systems_2": {
+    "systems_3": {
       "locked": {
         "lastModified": 1681028828,
         "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
@@ -893,7 +928,7 @@
     },
     "umbriel": {
       "inputs": {
-        "nixpkgs": "nixpkgs_6",
+        "nixpkgs": "nixpkgs_7",
         "xdg-desktop-portal-umbriel": "xdg-desktop-portal-umbriel"
       },
       "locked": {

@@ -138,7 +138,7 @@ Add `meta.nix`, `default.nix`, and the machine's hardware configuration under `h
 
 On a fresh tablet installation, configure a login method separately before first boot. The tablet configuration provides no initial password. Existing accounts do not need a password change.
 
-The x86 hosts retain Codex and DeepSeek Harness. The tablet installs neither and uses its own kernel, firmware, and Nyanpasu pins. The `mooling` cache serves Nyanpasu and the x86 DeepSeek Harness packages. Graphical hosts enable `axlmc` for Axolotl Launcher. Hosts using unpatched upstream Umbriel also enable `noctalia` for the compositor and portal. New daemon settings only take effect after activation. To avoid a local build when adding a cache, review the keys in [the maintenance guide](MAINTENANCE.md#upstream-binary-caches) and pass the relevant `extra-substituters` and `extra-trusted-public-keys` to the initial build if you trust the operators.
+Both platforms install the DeepSeek Harness CLI and include DeepSeek Harness in the graphical launcher. Codex remains exclusive to x86. The tablet keeps its own kernel and firmware pins. The `mooling` cache serves Nyanpasu and DeepSeek Harness on both platforms. Graphical hosts enable `axlmc` for Axolotl Launcher. Hosts using unpatched upstream Umbriel also enable `noctalia` for the compositor and portal. New daemon settings only take effect after activation. To avoid a local build when adding a cache, review the keys in [the maintenance guide](MAINTENANCE.md#upstream-binary-caches) and pass the relevant `extra-substituters` and `extra-trusted-public-keys` to the initial build if you trust the operators.
 
 ## Daily use
 

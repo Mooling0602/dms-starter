@@ -281,7 +281,8 @@ in
           pinned = [
             "dev.zed.Zed"
             "google-chrome"
-          ] ++ lib.optional isx86_64 "deepseek-ai-dsh-desktop";
+            "deepseek-harness"
+          ];
         };
         launch_apps_as_systemd_services = true;
       };

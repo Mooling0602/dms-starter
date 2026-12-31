@@ -70,9 +70,9 @@
 
 ### Clash Nyanpasu 客户端和特权服务
 
-- **位置：** `apps/clash-nyanpasu/default.nix` 将图形主机的 `programs.clash-nyanpasu.package` 设为 [clash-nyanpasu-nightly](https://github.com/Mooling0602/nix-packages/tree/20a2ef5b653823870a400a7ab689af7978fc0d2d/pkgs/by-name/cl/clash-nyanpasu-nightly)。删除该包覆盖即可恢复模块默认的稳定版。
-- **原因：** [缓存工作流](https://github.com/Mooling0602/nix-packages/actions/runs/52435273610)将夜间版客户端和配套服务发布到 `mooling.cachix.org`。特权服务能执行用户提供的内核，因此只允许主机所有者控制。通过 [Nixpkgs PR #595008](https://github.com/NixOS/nixpkgs/pull/595008) 跟踪原生集成进展。
-- **ARM 缓存：** x86 使用 `nix-packages`。仅 ARM 额外引入 `apps/clash-nyanpasu/input.nix`，将 `nyanpasu` 固定在 `20a2ef5`，`nyanpasu-nixpkgs` 固定在 `08188e722768`，以匹配缓存中的客户端和服务，不影响其他软件包。共享来源能匹配这两个缓存输出时移除独立输入。用 `nix path-info --store https://mooling.cachix.org --sigs "$(nix eval --raw '.?dir=platforms/aarch64-linux#nixosConfigurations.mooling-mipad5.config.programs.clash-nyanpasu.package.outPath')"` 核对平板客户端，并检查上文的平板构建计划。
+- **位置：** `apps/clash-nyanpasu/default.nix` 将图形主机的 `programs.clash-nyanpasu.package` 设为 [clash-nyanpasu-nightly](https://github.com/Mooling0602/nix-packages/tree/e1731b67e62fa22f508636473164d4f66b859b3a/pkgs/by-name/cl/clash-nyanpasu-nightly)。删除该包覆盖即可恢复模块默认的稳定版。
+- **原因：** [缓存工作流](https://github.com/Mooling0602/nix-packages/actions/runs/52905532121)将包含 `nyanpasu-cli` 的夜间版客户端和配套服务发布到 `mooling.cachix.org`。特权服务能执行用户提供的内核，因此只允许主机所有者控制。通过 [Nixpkgs PR #595008](https://github.com/NixOS/nixpkgs/pull/595008) 跟踪原生集成进展。
+- **ARM 缓存：** 平板使用 `nix-packages` 和系统 Nixpkgs `c4761e97a7a1`，与 [ARM 缓存任务](https://github.com/Mooling0602/nix-packages/actions/runs/52905532121/job/163790346007)的客户端及服务输出均匹配。用 `nix path-info --store https://mooling.cachix.org --sigs "$(nix eval --raw '.?dir=platforms/aarch64-linux#nixosConfigurations.mooling-mipad5.config.programs.clash-nyanpasu.package.outPath')"` 核对平板客户端，并检查上文的平板构建计划。
 - **路由：** 为 TUN 保留宽松的反向路径检查。笔记本的 `mihomo-bypass.nix` 用优先级 8997 和 8998 让局域网和 SSDP 流量走主路由表。VMware 用优先级 8994 防止 DDNS 发布 TUN 的 IPv6 地址。两项旁路都依赖特权服务启用。平板没有旁路规则。
 - **移除条件：** Nixpkgs 的客户端和服务支持相同的用户绑定和 TUN 工作流程后，改用 Nixpkgs。分别验证 Mihomo 自动路由下取消旁路后 UPnP 发现或公网 IPv6 检测仍正常，再移除对应规则。
 - **验证：** 更新输入后，用 `nix path-info --store https://mooling.cachix.org --sigs "$(nix eval --raw .#nixosConfigurations.mooling-laptop.config.programs.clash-nyanpasu.package.outPath)"` 核对实际输出路径的缓存签名。在 Bash 中运行 `nix build --no-link .#nixosConfigurations.{mooling-laptop,vmware}.config.system.build.toplevel`。激活后检查 `systemctl status elaina-nyanpasu-service` 和 `id -nG`。开启 TUN 后，在笔记本检查 `ip rule`，在 VMware 检查 `ip -6 rule`。
@@ -511,7 +511,7 @@
 ### 上游二进制缓存
 
 - **Umbriel：** `modules/desktop/noctalia/input.nix` 跟踪[缓存构建成功后才更新的分支](https://github.com/noctalia-dev/umbriel/blob/cachix/docs/user/installation.md#binary-cache)。会话仍由 Nixpkgs 的 NixOS 模块管理。`modules/desktop/noctalia/compositor/umbriel/system.nix` 默认选择上游合成器和配套门户，仅在使用该合成器时添加 `noctalia.cachix.org` 及其公钥。需要补丁的笔记本仍使用基于 Nixpkgs 的两个包。
-- **DeepSeek Harness（仅 x86）：** `apps/deepseek-harness/input.nix` 与 `modules/system/nix.nix` 为 Git 版 CLI 和桌面版使用 `mooling.cachix.org` 的[发布缓存](https://github.com/Mooling0602/deepseek-harness-linux/blob/0.4.0-rc.1-2/package/nix/README_zh_CN.md#可选的二进制缓存)。每种架构仅最近一次成功固定的版本保证不被回收。更新锁定版本后，部署前应确认发布包已缓存。
+- **DeepSeek Harness：** `apps/deepseek-harness/input.nix` 与 `modules/system/nix.nix` 为 Git 版 CLI 和桌面版使用 `mooling.cachix.org` 的[发布缓存](https://github.com/Mooling0602/deepseek-harness-linux/blob/0.4.1-alpha.1-1/package/nix/README_zh_CN.md#可选的二进制缓存)。每种架构仅最近一次成功固定的版本保证不被回收。更新锁定版本后，部署前应确认发布包已缓存。
 - **Axolotl Launcher：** [官方 flake](https://github.com/Axolotl-Launcher/Axolotl/blob/v1.11.6/flake.nix) 需要子模块，且缓存可能落后于 `main`，因此 `apps/axolotl-launcher/input.nix` 使用 Git 发行标签。图形主机通过 `modules/system/nix.nix` 启用 `axlmc.cachix.org` 及其公钥。更换标签前，先在[官方缓存清单](https://github.com/Axolotl-Launcher/Axolotl-Cachix#readme)核对发行提交和目标架构。重新生成两个入口并分别检查锁文件。以笔记本为例，用 `nix path-info --store https://axlmc.cachix.org --sigs "$(nix eval --raw .#nixosConfigurations.mooling-laptop.pkgs.axolotl-launcher.outPath)"` 检查签名。
 - **原因：** 保留各输入自己锁定的 Nixpkgs。即使版本号相同，跟随系统 Nixpkgs 也可能改变 Store 路径。独立锁定可能需要额外下载运行时依赖。启用缓存的主机在整个 Nix 守护进程范围内信任相应公钥，并非仅对上述包生效。
 - **移除条件：** 缓存停用或不再可信时，同时删除其地址和公钥。Umbriel 可移除输入及包默认值，恢复 Nixpkgs 二进制包。DeepSeek Harness 不再需要匹配发布缓存时，可重新评估是否跟随系统 Nixpkgs。
