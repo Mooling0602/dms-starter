@@ -15,8 +15,8 @@ let
     ".local/share/millennium" = "${stateRoot}/millennium-data";
   };
   mountCheck = ''
-    if [ "$(${pkgs.util-linux}/bin/findmnt -rn -o UUID --mountpoint /data)" != ${lib.escapeShellArg dataUuid} ]; then
-      echo "Steam storage: /data is not mounted from the expected filesystem" >&2
+    if [ "$(${pkgs.util-linux}/bin/findmnt -rn -o UUID,FSROOT --mountpoint /data)" != ${lib.escapeShellArg "${dataUuid} /@data"} ]; then
+      echo "Steam storage: /data is not mounted from the expected @data subvolume" >&2
       exit 1
     fi
   '';

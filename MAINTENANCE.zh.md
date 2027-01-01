@@ -34,13 +34,13 @@
 - **移除条件：** 不再需要锁屏人脸识别，或 Noctalia 提供无需单独编译 helper 的独立服务配置时，重新评估该模块。恢复默认前确认 `login` 上的 Howdy 仍关闭，并验证密码锁屏和登录时 keyring 解锁。
 - **复查命令：** `systemctl --user cat noctalia.service` 应包含 `NOCTALIA_PAM_HELPER_PATH`；`cat /etc/pam.d/noctalia-lock` 应先列 Howdy，再列 `pam_unix`；`cat /etc/pam.d/login /etc/pam.d/greetd` 应保留 oo7 登录链且不启用 Howdy。重建并重新加载用户服务后，分别实测空回车人脸识别、遮住摄像头后的密码回退，以及重新登录后 keyring 解锁；若锁屏无法解锁，使用保留的 `tty2` 逃生通道。
 
-### 笔记本的 Steam 数据迁移到独立分区
+### 笔记本的 Steam 数据存放在 @data 子卷
 
 - **位置：** `hosts/mooling-laptop/steam-storage.nix`。Steam 主目录位于 `/data/Games/SteamClient`，`~/.steam` 与 Millennium 配置和插件目录位于 `/data/Games/SteamState`，Home Manager 在原位置维护兼容链接。
-- **原因与处理：** 根分区空间有限。为避免 `/data` 未挂载或链接被替换时 Steam 在根分区重建目录，本机的 Steam 启动包装器检查 `/data` 的文件系统 UUID 和四个链接；Home Manager 激活也在接管链接前检查目标和现有路径。包装器保留 Steam 的 `override` 与 `steam-run` 接口，继续使用 `steamWithMillennium`。游戏自行写入的其他用户目录和 Nix store 中的软件闭包不受此迁移管理。
+- **原因与处理：** `/data` 与 `/` 共用 Btrfs UUID。Steam 启动包装器和 Home Manager 都要求 `/data` 是独立挂载点，且 UUID 与配置一致，文件系统根路径为 `/@data`，以免 Steam 在错误的子卷中重建目录。启动包装器还会检查四个链接，Home Manager 在接管链接前检查目标和现有路径。包装器保留 Steam 的 `override` 与 `steam-run` 接口，继续使用 `steamWithMillennium`。游戏自行写入的其他用户目录和 Nix store 中的软件闭包不受此迁移管理。
 - **迁移前副本：** `/data/Games/SteamMigrationBackup-20261218` 保存原有四个目录，迁移时已做逐文件校验。此副本不随配置自动删除，可在确认客户端、主题、插件及游戏数据后自行处理。
-- **移除条件：** 不再需要把 Steam 数据放在独立分区时，先退出 Steam 并备份数据，恢复四个原路径，再移除主机模块和导入。若改用其他分区或目录，应先迁移数据、调整模块中的目标路径及主机的 `/data` 配置，再验证链接和启动保护。
-- **复查命令：** `findmnt /data`、`readlink -f ~/.local/share/Steam ~/.steam ~/.config/millennium ~/.local/share/millennium`；重建后启动 Steam，检查 `~/.local/share/Steam/logs/console-linux.txt` 中 Millennium 的启动记录，确认主题、插件与实际游戏。Steam 官方游戏库迁移说明见 [Steam Support](https://help.steampowered.com/en/faqs/view/4BD4-4528-6B2E-8327)。
+- **移除条件：** 不再需要把 Steam 数据放在 `/data` 下时，先退出 Steam 并备份数据，恢复四个原路径，再移除主机模块和导入。若改用其他子卷，需同步调整挂载定义和保护检查。
+- **复查命令：** `findmnt -rn -o UUID,FSROOT --mountpoint /data` 应显示根文件系统 UUID 和 `/@data`。检查 `readlink -f ~/.local/share/Steam ~/.steam ~/.config/millennium ~/.local/share/millennium`；重建后启动 Steam，检查 `~/.local/share/Steam/logs/console-linux.txt` 中 Millennium 的启动记录，确认主题、插件与实际游戏。Steam 官方游戏库迁移说明见 [Steam Support](https://help.steampowered.com/en/faqs/view/4BD4-4528-6B2E-8327)。
 
 ## 上游包源替换
 

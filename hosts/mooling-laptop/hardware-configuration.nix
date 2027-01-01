@@ -57,7 +57,7 @@
     };
 
   fileSystems."/data" =
-    { device = "/dev/disk/by-uuid/4aa36ef5-4566-4055-9799-e473d156fe66";
+    { device = "/dev/disk/by-uuid/f98f7852-48ea-4c95-8016-81e5cbad16e6";
       fsType = "btrfs";
       options = [ "subvol=@data" ];
     };

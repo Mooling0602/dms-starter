@@ -36,6 +36,10 @@ Nix resolves literal inputs before module evaluation. Keep each `input.nix` frag
 
 `apps/axolotl-launcher/input.nix` selects a stable release of the official Axolotl Launcher Git flake with its submodules and upstream dependency pins. `overlays/custom-packages.nix` exposes its default package as `axolotl-launcher`. Home Manager installs it for `mooling` on graphical hosts, where `modules/system/nix.nix` enables the official `axlmc` cache.
 
+## Laptop data storage
+
+On `mooling-laptop`, `/data` mounts the `@data` subvolume of the root Btrfs filesystem. It shares free space with `/` and `/home` but is a separate required mount. The Steam launcher and Home Manager verify both the filesystem UUID and the subvolume path at `/data`.
+
 ## Bootloader selection and recovery
 
 The laptop and tablet use systemd-boot with ten generations. The tablet owns its ESP mount, disabled EFI variable writes, DTB, rotation driver and Android entry. VMware keeps BIOS GRUB on `/dev/sda` with the native menu. Run `nix eval --offline --impure --json --file tests/systemd-boot-eval.nix` from the repository root to check the two systemd-boot hosts without activation.
