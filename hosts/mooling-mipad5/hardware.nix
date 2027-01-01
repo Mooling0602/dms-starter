@@ -84,49 +84,6 @@ in
     };
   };
 
-  # == Audio (dual microphones and quad speakers) =============================
-  # UCM selects the PCMs and routes capture. Only the host initializes the
-  # playback TDM route and the four CS35L41 amplifiers.
-  hardware.xiaomi-nabu.audio.ucmPackage = pkgs.callPackage (inputs.nabu + "/ucm.nix") { };
-
-  # WirePlumber falls back to the card's sink volume for new input routes.
-  # Set both defaults in linear units and leave saved route choices alone.
-  services.pipewire.wireplumber.extraConfig."51-nabu-route-volumes" = {
-    "monitor.alsa.rules" = [
-      {
-        matches = [ { "device.name" = "alsa_card.platform-sound"; } ];
-        actions.update-props = {
-          "device.routes.default-sink-volume" = 0.015625; # 25% cubed
-          "device.routes.default-source-volume" = 1.0;
-        };
-      }
-    ];
-  };
-
-  systemd.services.nabu-speaker-route = {
-    description = "Enable nabu speaker route (CS35L41)";
-    wantedBy = [ "multi-user.target" ];
-    after = [ "systemd-udevd.service" ];
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      ExecStart = pkgs.writeShellScript "nabu-speaker-route" ''
-        AMIXER=${nabuPkgs.alsa-utils}/bin/amixer
-        i=0
-        while [ $i -lt 25 ]; do
-          $AMIXER -c0 cget "name='QUAT_TDM_RX_0 Audio Mixer MultiMedia1'" >/dev/null 2>&1 && break
-          sleep 1
-          i=$((i+1))
-        done
-        $AMIXER -c0 cset "name='QUAT_TDM_RX_0 Audio Mixer MultiMedia1'" 1
-        for a in BR TR BL TL; do
-          $AMIXER -c0 cset "name='$a PCM Soft Ramp'" 4ms
-          $AMIXER -c0 cset "name='$a Analog PCM Volume'" 5
-        done
-      '';
-    };
-  };
-
   # == Wi-Fi shutdown quirk ==================================================
   # ath10k_snoc hangs the platform on warm reboot if left loaded.
   systemd.services.ath10k-shutdown = {
