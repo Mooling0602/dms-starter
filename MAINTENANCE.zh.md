@@ -26,12 +26,12 @@
 
 ### 平板内核、固件和输入设备
 
-- **来源：** 在上游内核支持本机前，使用 [nabu 硬件模块和 CI 内核包](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/tree/7e48639e2e219557d69ec3fc2425859436156b0c) 提供 `7.3.11-krjy`。UFS、面板和背光驱动已内建，不叠加 6.17 补丁。按名称而非序号匹配 PMIC RTC。替代固件和工具通过[真机验收](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/blob/7e48639e2e219557d69ec3fc2425859436156b0c/TESTING.zh.md)前，保留 [nabu-system](https://github.com/Mooling0602/nabu-nixos-wm/tree/f1e7199f9faad625d4ffa7af666b149f6154d621)。协处理器和 Wi-Fi 关机服务各保留一套。平板禁用仅支持 x86 的 thermald。
-- **RTC 和电量计：** 在内核将寄存器前缀计入 NVMEM 地址范围前，CI 内核保留 [SDAM 补丁](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/blob/7e48639e2e219557d69ec3fc2425859436156b0c/patches/qcom-spmi-sdam-size.patch)。启动后执行 `timedatectl status` 和 `journalctl -b -k -g 'rtc-pm8xxx|qcom-fg'`，确认 PMIC RTC 注册成功且两个驱动均未报 `-34`。仅网络校时成功不能证明 RTC 正常。
-- **音频：** [板级 UCM 配置](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/blob/7e48639e2e219557d69ec3fc2425859436156b0c/ucm.nix)负责双向 `HiFi` 和仅播放的 `HiFi-Playback`，不再使用主机混音脚本或重复的音量规则。冷启动后，用 `wpctl status` 确认真正的扬声器和麦克风已被选为默认设备。检查播放路由、四个功放的 4 ms 渐变和实际模拟增益。UCM 不设置增益，不要为补偿音量而调高增益。按上文的真机验收说明核实功放保护和校准。播放异常时退回已验证的系统配置。
-- **音量与停录：** [板级音量规则](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/blob/7e48639e2e219557d69ec3fc2425859436156b0c/modules/audio.nix)仅为内置声卡设置初始值，已保存的音量优先。用 `wpctl get-volume @DEFAULT_AUDIO_SINK@` 和 `wpctl get-volume @DEFAULT_AUDIO_SOURCE@` 检查实际音量。经许可试播前确认输出低于 30%。经许可录音后，对照空闲基线检查 `TX5 HPF cut off` 和 `TX6 HPF cut off`，并检查 `journalctl -b -k -g 'underflow error on TX port 5'`。不要写死截止频率。停止 WirePlumber 前先切换到 `off`。
+- **来源：** 在上游内核支持本机前，使用 [nabu 硬件模块和 CI 内核包](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/tree/8f60f8e1490eedaf0faf864c17d51d0e37dd43fd) 提供 `7.4.0-krjy`。UFS、面板和背光驱动已内建，不叠加 6.17 补丁。按名称而非序号匹配 PMIC RTC。替代固件和工具通过[真机验收](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/blob/8f60f8e1490eedaf0faf864c17d51d0e37dd43fd/TESTING.zh.md)前，保留 [nabu-system](https://github.com/Mooling0602/nabu-nixos-wm/tree/f1e7199f9faad625d4ffa7af666b149f6154d621)。协处理器和 Wi-Fi 关机服务各保留一套。平板禁用仅支持 x86 的 thermald。
+- **RTC 和电量计：** [7.4 的 SDAM 驱动](https://github.com/Kumar-Jy/linux/blob/429a668ef3e9f93d0f482ddc62ffb33f5b238635/drivers/nvmem/qcom-spmi-sdam.c#L165-L172)已将寄存器前缀和 PBS 触发寄存器计入 NVMEM 地址范围，不要重复应用 7.3 的补丁。启动后执行 `timedatectl status` 和 `journalctl -b -k -g 'rtc-pm8xxx|qcom-fg'`，确认 PMIC RTC 注册成功且两个驱动均未报 `-34`。仅网络校时成功不能证明 RTC 正常。
+- **音频：** [板级 UCM 配置](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/blob/8f60f8e1490eedaf0faf864c17d51d0e37dd43fd/ucm.nix)负责双向 `HiFi` 和仅播放的 `HiFi-Playback`，不再使用主机混音脚本或重复的音量规则。冷启动后，用 `wpctl status` 确认真正的扬声器和麦克风已被选为默认设备。检查播放路由、四个功放的 4 ms 渐变和实际模拟增益。UCM 不设置增益，不要为补偿音量而调高增益。按上文的真机验收说明核实功放保护和校准。播放异常时退回已验证的系统配置。
+- **音量与停录：** [板级音量规则](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/blob/8f60f8e1490eedaf0faf864c17d51d0e37dd43fd/modules/audio.nix)仅为内置声卡设置初始值，已保存的音量优先。用 `wpctl get-volume @DEFAULT_AUDIO_SINK@` 和 `wpctl get-volume @DEFAULT_AUDIO_SOURCE@` 检查实际音量。经许可试播前确认输出低于 30%。经许可录音后，对照空闲基线检查 `TX5 HPF cut off` 和 `TX6 HPF cut off`，并检查 `journalctl -b -k -g 'underflow error on TX port 5'`。不要写死截止频率。停止 WirePlumber 前先切换到 `off`。
 - **Wi-Fi：** 首版 `7.3.11-krjy` 缺少 `CONFIG_CRYPTO_MD5`，导致 iwd 报 `No HMAC(MD5) support found` 后退出。启动新系统代后，在已知热点附近依次执行 `zgrep '^CONFIG_CRYPTO_MD5=y$' /proc/config.gz`、`systemctl is-active iwd` 和 `nmcli device wifi list --rescan yes`。
-- **首次构建：** 新的缓存设置尚未生效，首次实际构建也要附加以下两项缓存选项。如果计划编译 CI 内核本身，请停下检查。为 ASLR 生成内核配置、整理模块是独立步骤。
+- **首次构建：** 若缓存设置尚未生效，请附加以下两项缓存选项。如果计划编译 CI 内核本身，请停下检查。为 ASLR 生成内核配置、整理模块是独立步骤。
 
   ```sh
   nix build --dry-run --no-link --no-update-lock-file \
@@ -40,7 +40,7 @@
     '.?dir=platforms/aarch64-linux#nixosConfigurations.mooling-mipad5.config.system.build.toplevel'
   ```
 
-- **启动前：** 保留可用的 6.17 系统代、对应 EFI 文件和独立恢复途径。在更改系统 profile 前，防止每周自动清理删除回退代。用 `df -B1 /boot/efi` 对照新 Image、initrd 和单个配套 DTB 的实际大小，不用缓存压缩大小估算。确认开盖唤醒、热重启 Wi-Fi、RTC 和扬声器控制正常后再依赖新内核。
+- **启动前：** 保留可用的 7.3.11 和 6.17 系统代、对应 EFI 文件和独立恢复途径。在更改系统 profile 前，防止每周自动清理删除回退代。用 `df -B1 /boot/efi` 对照新 Image、initrd 和单个配套 DTB 的实际大小，不用缓存压缩大小估算。确认开盖唤醒、热重启 Wi-Fi、RTC、充电电流、电池温度和扬声器控制正常后再依赖新内核。
 - **触摸板：** Nixpkgs 尚未提供 [TouchpadEmulator](https://gitlab.com/CalcProgrammer1/TouchpadEmulator)。`apps/touchpad-emulator/` 打包提交 `aa6a4871`，针对面板的 270 度旋转使用 `--rotation-override 90` 启动。Nixpkgs 收录后替换本地包，不再需要该功能时移除可选导入。
 - **验证：** 在平板上运行 `test -w /dev/uinput`，启动 TouchpadEmulator，检查点按、滚动、指针方向和音量键。旋转参数仅在 Niri 下验证过，仍需在 Umbriel 下复查。
 

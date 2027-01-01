@@ -62,7 +62,7 @@ in
 
   # == Initrd ================================================================
   # The board profile selects the kernel's DTB and adds early GPU firmware.
-  # UFS, MSM, the panel and the backlight are built into 7.3.11-krjy.
+  # UFS, MSM, the panel and the backlight are built into the board kernel.
   boot.initrd.systemd.tpm2.enable = false;
   systemd.tpm2.enable = false;
 

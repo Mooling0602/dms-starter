@@ -1,5 +1,5 @@
 {
-  nabu.url = "github:Mooling0602/nixos-hardware-xiaomi-nabu/7e48639e2e219557d69ec3fc2425859436156b0c";
+  nabu.url = "github:Mooling0602/nixos-hardware-xiaomi-nabu/8f60f8e1490eedaf0faf864c17d51d0e37dd43fd";
 
   # Keep the firmware and userspace packages from the known good 6.17 system.
   nabu-system = {

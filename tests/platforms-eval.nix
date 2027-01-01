@@ -73,7 +73,7 @@ in
       kernel = config.boot.kernelPackages.kernel;
       loader = config.boot.bootspec.extensions."org.nixos.systemd-boot";
     in
-    assert kernel.drvPath == ci.drvPath && kernel.modDirVersion == "7.3.11-krjy";
+    assert kernel.drvPath == ci.drvPath && kernel.modDirVersion == "7.4.0-krjy";
     assert config.boot.loader.systemd-boot.installDeviceTree;
     assert loader.devicetree == "${ci}/dtbs/qcom/sm8150-xiaomi-nabu.dtb";
     assert !config.boot.initrd.includeDefaultModules;

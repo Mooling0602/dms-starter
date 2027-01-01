@@ -503,17 +503,17 @@
     },
     "nabu": {
       "locked": {
-        "lastModified": 1798742212,
-        "narHash": "sha256-fNSIdAU2Mc8QjopG2DnnrNlJFbNWYAdDglghHIcUG50=",
+        "lastModified": 1798795599,
+        "narHash": "sha256-+pZOxWYR0Z7/mltPtfY/E0dR7Xh2LyrDwruATj/VlDo=",
         "owner": "Mooling0602",
         "repo": "nixos-hardware-xiaomi-nabu",
-        "rev": "7e48639e2e219557d69ec3fc2425859436156b0c",
+        "rev": "8f60f8e1490eedaf0faf864c17d51d0e37dd43fd",
         "type": "github"
       },
       "original": {
         "owner": "Mooling0602",
         "repo": "nixos-hardware-xiaomi-nabu",
-        "rev": "7e48639e2e219557d69ec3fc2425859436156b0c",
+        "rev": "8f60f8e1490eedaf0faf864c17d51d0e37dd43fd",
         "type": "github"
       }
     },
