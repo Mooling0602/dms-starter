@@ -20,7 +20,9 @@
 - **偏好无法写入：** 环境块已满或磁盘只读时，新选择可能无法保存，但仍可继续启动。环境块损坏时回退到首个可用选项。[NixOS 使用 `save_env` 清除 `next_entry`](https://github.com/NixOS/nixpkgs/blob/c4761e97a7a1/nixos/modules/system/boot/loader/grub/install-grub.pl#L312-L327)。介质只读时，同一个单次请求可能重复执行，直到某次启动恢复可写并清除请求。GRUB 报告写入错误后，不要依赖单次启动自动返回。手动选择已知可用的入口，检查 EFI 分区和 `grubenv` 后再尝试。
 - **验证：** 运行 `nix eval --offline --impure --json --file tests/boot-profiles-eval.nix` 检查四种主机组合，运行 `nix eval --offline --impure --json --file tests/systemd-boot-eval.nix` 检查当前后端。缓存 GRUB 后，运行 `nix build --offline --no-link --impure --file tests/grub-menu.nix`，使用锁定版本的 `grub-script-check` 检查临时菜单并验证异常处理。
 - **原生菜单测试：** 缓存安装器依赖后运行 `nix build --offline --no-link --impure -L --file tests/grub-native.nix`。[上游图形设置代码](https://github.com/NixOS/nixpkgs/blob/c4761e97a7a1/nixos/modules/system/boot/loader/grub/install-grub.pl#L337-L435) 可能在 `extraConfig` 首行前留下缩进。独占一行的标记前允许空格和制表符，仍要求标记恰好一对且顺序正确。原生菜单生成器变化时复查。在构建沙箱内，测试重定向挂载信息、世代链接和引导路径，仅记录 EFI 安装参数，不安装 GRUB，并对原生输出运行组合菜单钩子。
-- **偏好测试：** 缓存 QEMU、OVMF 和 FAT 工具后，运行 `nix build --offline --no-link --impure -L --file tests/grub-preferences.nix`。多次独立的 EFI 启动共享临时 FAT32 镜像。除模拟菜单外，测试还使用四代原生菜单，包括上游单次启动逻辑和历史入口。测试以串口替代图形显示，检查标记文件而不加载 Linux。部署前仍需用单独的 GPT 和 Btrfs 虚拟机验证实际安装、真实内核、世代变更和恢复。
+- **偏好测试：** 缓存 QEMU、OVMF 和 FAT 工具后，运行 `nix build --offline --no-link --impure -L --file tests/grub-preferences.nix`。多次独立的 EFI 启动共享临时 FAT32 镜像。除模拟菜单外，测试还使用四代原生菜单，包括上游单次启动逻辑和历史入口。测试以串口替代图形显示，检查标记文件而不加载 Linux。
+- **完整 EFI 测试：** 在启用沙箱、支持 KVM 且已缓存依赖的 x86_64 Linux 构建机上运行 `nix build --offline --no-link --impure -L --file tests/grub-efi.nix`。已有缓存时添加 `--rebuild` 可重新执行。只运行 Nix 构建，不在宿主机直接执行来宾脚本。制盘虚拟机创建一次性 6 GiB GPT 磁盘，其中包含 512 MiB FAT32 EFI 分区、Btrfs 子卷 `@` 和 `@nix`，以及可启动的 systemd-boot 入口。后续启动仅使用该磁盘和独立的 OVMF 变量存储，不连接网络、不共享宿主目录，也不从外部指定内核。
+- **验收范围：** 两次运行原生 GRUB 安装器都必须保留原有引导文件和固件启动项。仅测试程序在来宾固件中单独注册 GRUB。来宾检查两代系统的实际挂载、已启动系统及内核参数，并验证第二代四种组合、单次请求、原生恢复、历史世代、回到原 systemd-boot 入口以及随后正常启动 GRUB。测试使用笔记本的启动清单和最小化 NixOS 系统，不运行真实桌面会话或显卡驱动。测试通过不代表实机硬件兼容，也不能保护实机恢复所需的系统闭包免遭垃圾回收。
 
 ### 平板内核、固件和输入设备
 
