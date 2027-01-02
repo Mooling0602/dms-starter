@@ -22,6 +22,8 @@ my.enabledDesktopLists = [ "noctalia" "dms" ];
 
 `noctalia-intel` 显示在世代号之后的系统标签中，标识基础系统，不额外创建第四个特化。其余三个名称显示在世代号之前。第 93 代的 Noctalia 仍使用无标签的普通项和 `nvidia-compositor`。
 
+可选的 GRUB 后端尚未在笔记本上安装。其菜单先列出 Noctalia 和 DankMaterialShell，进入桌面后依次列出 NVIDIA 和 Intel。没有历史偏好时，倒计时结束会启动 Noctalia 和 NVIDIA，而非 Intel 基础系统。每个桌面单独记忆显卡。单桌面模式直接列出显卡，不覆盖已记忆的桌面。例如，先选 DMS 和 Intel，临时改用 Noctalia 单桌面，再开启多桌面时仍优先选择 DMS。
+
 在仓库根目录运行 `nix eval --offline --impure --json --file tests/laptop-desktops-eval.nix` 检查启动项映射与桌面隔离。保留符合当前存储布局且已验证的回退项。本机不得启动第 86 代或更早的世代。
 
 [English](README.md)

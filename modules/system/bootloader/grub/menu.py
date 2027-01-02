@@ -60,59 +60,57 @@ def bind_profiles(profiles, system, entries):
     return bound
 
 
+def default_entry(variable, prefix, values):
+    # GRUB passes the remainder of a one-time path into the submenu itself.
+    # Never substitute an unchecked environment value into a menu ID.
+    yield 'if [ -z "$boot_once" ]; then'
+    yield f'  set default={prefix}-{values[0]}'
+    for value in values[1:]:
+        yield f'  if [ "${variable}" = "{value}" ]; then set default={prefix}-{value}; fi'
+    yield 'fi'
+
+
+def remember(preferences):
+    if not preferences:
+        return
+    changed = ' -o '.join(f'"${k}" != "{v}"' for k, v in preferences.items())
+    yield 'if [ -z "$boot_once" -a -s "$prefix/grubenv" ]; then'
+    yield f'  if [ {changed} ]; then'
+    for name, value in preferences.items():
+        yield f'    set {name}={value}'
+    yield f'    if ! save_env {" ".join(preferences)}; then echo "Cannot save boot preferences"; fi'
+    yield '  fi'
+    yield 'fi'
+
+
 def menu(profiles):
-    # NixOS has already loaded grubenv and consumed any one-time next_entry.
-    yield 'export boot_once'
-    yield 'export last_desktop'
-    yield 'if [ -z "$boot_once" ]; then set default=boot-last; fi'
-    yield f'set desktop={profiles[0][0]}'
-    for desktop, _, choices in profiles:
-        key = desktop.replace('-', '_')
-        yield f'if [ "$last_desktop" = "{desktop}" ]; then set desktop={desktop}; fi'
-        if len(choices) == 1:
-            continue
-        yield f'export last_gpu_{key}'
-        yield f'set gpu_{key}={choices[0][0]}'
-        for gpu, _ in choices:
-            yield f'if [ "$last_gpu_{key}" = "{gpu}" ]; then set gpu_{key}={gpu}; fi'
-        yield f'export gpu_{key}'
-
-    # Exactly one root shortcut, even for missing or obsolete preferences.
+    # On timeout GRUB follows the selected submenu with its timeout set to 0.
+    # Manual navigation still highlights that desktop's own GPU preference.
+    desktops = len(profiles) > 1
+    if desktops:
+        yield 'export boot_once'
+        yield 'export last_desktop'
+        yield from default_entry('last_desktop', 'desktop', [p[0] for p in profiles])
     for desktop, title, choices in profiles:
-        key = desktop.replace('-', '_')
-        for gpu, body in choices:
-            condition = f'"$desktop" = "{desktop}"'
-            if len(choices) > 1:
-                condition += f' -a "$gpu_{key}" = "{gpu}"'
-            label = f'{title} ({gpu})' if len(choices) > 1 else title
-            yield f'if [ {condition} ]; then'
-            yield f'menuentry "Boot {label}" --id boot-last {{'
-            yield body
-            yield '}'
-            yield 'fi'
-
-    for desktop, title, choices in profiles:
-        key = desktop.replace('-', '_')
-        if len(choices) > 1:
+        gpus = len(choices) > 1
+        gpu_key = 'last_gpu_' + desktop.replace('-', '_')
+        if desktops and gpus:
+            yield f'export {gpu_key}'
             yield f'submenu "{title}" --id desktop-{desktop} {{'
-            yield f'if [ -z "$boot_once" ]; then set default="gpu-$gpu_{key}"; fi'
+        if gpus:
+            yield from default_entry(gpu_key, 'gpu', [gpu for gpu, _ in choices])
         for gpu, body in choices:
-            label, entry = (gpu, f'gpu-{gpu}') if len(choices) > 1 else (title, f'desktop-{desktop}')
+            label, entry = (gpu, f'gpu-{gpu}') if gpus else (title, f'desktop-{desktop}')
             yield f'menuentry "{label}" --id {entry} {{'
-            yield 'if [ -z "$boot_once" ]; then'
-            preferences = {'last_desktop': desktop}
-            if len(choices) > 1:
-                preferences[f'last_gpu_{key}'] = gpu
-            changed = ' -o '.join(f'"${k}" != "{v}"' for k, v in preferences.items())
-            yield f'  if [ {changed} ]; then'
-            for name, value in preferences.items():
-                yield f'    set {name}={value}'
-            yield f'    if ! save_env {" ".join(preferences)}; then echo "Cannot save boot preferences"; fi'
-            yield '  fi'
-            yield 'fi'
+            preferences = {}
+            if desktops:
+                preferences['last_desktop'] = desktop
+            if gpus:
+                preferences[gpu_key] = gpu
+            yield from remember(preferences)
             yield body
             yield '}'
-        if len(choices) > 1:
+        if desktops and gpus:
             yield '}'
 
 

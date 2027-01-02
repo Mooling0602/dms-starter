@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 
-renderer, manifests, checker = map(Path, sys.argv[1:])
+renderer, manifests, checker, output = map(Path, sys.argv[1:])
 system = Path.cwd() / 'system'
 manifest = Path('manifest.json')
 config = Path('grub.cfg')
@@ -42,6 +42,7 @@ def render(profiles, original, *, reject=False):
 
 
 cases = json.loads(manifests.read_text())
+cases['mixed'] = [cases['both'][0], cases['desktops'][1]]
 for mode, profiles in cases.items():
     # Native titles and order deliberately do not distinguish the targets.
     entries = [native(v['specialisation']) for p in profiles for v in p['variants']]
@@ -49,14 +50,28 @@ for mode, profiles in cases.items():
     result = render(profiles, prefix + begin + current + end + history)
     shortcuts, recovery = result.split('submenu "Native NixOS entries"')
     assert current in recovery and 'save_env' not in recovery
+    assert 'boot-last' not in result and 'None' not in result
+    assert shortcuts.count('menuentry ') == len(entries)
+    assert shortcuts.count('submenu ') == {'both': 2, 'mixed': 1}.get(mode, 0)
+    assert shortcuts.count('save_env ') == len(entries)
     for entry in entries:
-        assert shortcuts.count(entry.split('{\n', 1)[1].split('}\n')[0]) == 2
-    if mode == 'desktops':
-        assert 'gpu_' not in shortcuts and 'None' not in shortcuts
-        assert 'save_env last_desktop;' in shortcuts
-        assert 'menuentry "DankMaterialShell" --id desktop-dms' in shortcuts
+        assert shortcuts.count(entry.split('{\n', 1)[1].split('}\n')[0]) == 1
+    if mode == 'gpus':
+        assert 'last_desktop' not in shortcuts and 'desktop-' not in shortcuts
+        assert 'save_env last_gpu_noctalia;' in shortcuts
+        assert 'set default=gpu-NVIDIA' in shortcuts
     else:
-        assert 'last_gpu_noctalia' in shortcuts
+        assert 'set default=desktop-noctalia' in shortcuts
+    if mode == 'desktops':
+        assert 'gpu_' not in shortcuts
+        assert 'save_env last_desktop;' in shortcuts
+    if mode in ('desktops', 'mixed'):
+        assert 'last_gpu_dms' not in shortcuts
+        assert 'menuentry "DankMaterialShell" --id desktop-dms' in shortcuts
+    if mode == 'both':
+        assert 'save_env last_desktop last_gpu_noctalia;' in shortcuts
+        assert 'save_env last_desktop last_gpu_dms;' in shortcuts
+    (output / f'{mode}.cfg').write_text(result)
 
 profiles = cases['both']
 entries = [native(v['specialisation']) for p in profiles for v in p['variants']]

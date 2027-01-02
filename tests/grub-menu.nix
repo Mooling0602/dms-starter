@@ -16,7 +16,7 @@ let
   });
 in
 pkgs.runCommand "grub-profile-menus" { } ''
+  mkdir "$out"
   ${pkgs.python3}/bin/python -IB ${./grub-menu.py} ${../modules/system/bootloader/grub/menu.py} \
-    ${manifests} ${pkgs.grub2_efi}/bin/grub-script-check
-  touch "$out"
+    ${manifests} ${pkgs.grub2_efi}/bin/grub-script-check "$out"
 ''
