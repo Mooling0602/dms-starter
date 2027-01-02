@@ -17,8 +17,10 @@
 - **原因：** [NixOS GRUB 安装器](https://github.com/NixOS/nixpkgs/blob/c4761e97a7a1/nixos/modules/system/boot/loader/grub/install-grub.pl#L462-L606) 将当前启动项平铺展示。`modules/system/bootloader/grub/menu.py` 复用标记范围内的 Linux 启动指令来生成桌面快捷入口。上游正式接口支持相同的分组、默认项和各桌面独立偏好后，替换这段适配逻辑。更新 Nixpkgs 时复查启动项格式与安装器参数。
 - **恢复：** 保持安全启动关闭，不修改硬件或固件。迁移前检查 `bootctl --no-pager list` 和 `nix-store -q --roots /nix/var/nix/profiles/system`。切换前用独立的垃圾回收根保留一份已验证可启动的旧菜单目标。即使 EFI 文件仍在，每周清理旧世代也可能使旧菜单失效。不得删除另一套加载器或覆盖其回退路径。
 - **失败处理：** 原生安装器先写入菜单，再运行适配脚本。当前目标缺失、重复、多出未声明目标、标记不明确或语法错误时，脚本必须报错并保留本次生成的原生菜单。这不等于恢复上次的安装结果。更新失败后先检查原因，再考虑重启。
+- **偏好无法写入：** 环境块已满或磁盘只读时，新选择可能无法保存，但仍可继续启动。环境块损坏时回退到首个可用选项。[NixOS 使用 `save_env` 清除 `next_entry`](https://github.com/NixOS/nixpkgs/blob/c4761e97a7a1/nixos/modules/system/boot/loader/grub/install-grub.pl#L312-L327)。介质只读时，同一个单次请求可能重复执行，直到某次启动恢复可写并清除请求。GRUB 报告写入错误后，不要依赖单次启动自动返回。手动选择已知可用的入口，检查 EFI 分区和 `grubenv` 后再尝试。
 - **验证：** 运行 `nix eval --offline --impure --json --file tests/boot-profiles-eval.nix` 检查四种主机组合，运行 `nix eval --offline --impure --json --file tests/systemd-boot-eval.nix` 检查当前后端。缓存 GRUB 后，运行 `nix build --offline --no-link --impure --file tests/grub-menu.nix`，使用锁定版本的 `grub-script-check` 检查临时菜单并验证异常处理。
-- **偏好测试：** 缓存 QEMU、OVMF 和 FAT 工具后，运行 `nix build --offline --no-link --impure -L --file tests/grub-preferences.nix`。多次独立的 EFI 启动共享临时 FAT32 镜像上的 `grubenv`。测试模拟 NixOS 的单次启动前置逻辑，用串口标记代替内核命令。部署前仍需用单独的 GPT 和 Btrfs 虚拟机验证安装、真实内核、世代变更和恢复。
+- **原生菜单测试：** 缓存安装器依赖后运行 `nix build --offline --no-link --impure -L --file tests/grub-native.nix`。[上游图形设置代码](https://github.com/NixOS/nixpkgs/blob/c4761e97a7a1/nixos/modules/system/boot/loader/grub/install-grub.pl#L337-L435) 可能在 `extraConfig` 首行前留下缩进。独占一行的标记前允许空格和制表符，仍要求标记恰好一对且顺序正确。原生菜单生成器变化时复查。在构建沙箱内，测试重定向挂载信息、世代链接和引导路径，仅记录 EFI 安装参数，不安装 GRUB，并对原生输出运行组合菜单钩子。
+- **偏好测试：** 缓存 QEMU、OVMF 和 FAT 工具后，运行 `nix build --offline --no-link --impure -L --file tests/grub-preferences.nix`。多次独立的 EFI 启动共享临时 FAT32 镜像。除模拟菜单外，测试还使用四代原生菜单，包括上游单次启动逻辑和历史入口。测试以串口替代图形显示，检查标记文件而不加载 Linux。部署前仍需用单独的 GPT 和 Btrfs 虚拟机验证实际安装、真实内核、世代变更和恢复。
 
 ### 平板内核、固件和输入设备
 

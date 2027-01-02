@@ -77,10 +77,12 @@ profiles = cases['both']
 entries = [native(v['specialisation']) for p in profiles for v in p['variants']]
 current = ''.join(entries)
 original = prefix + begin + current + end + history
+assert render(profiles, original.replace(begin, '    ' + begin).replace(end, '\t' + end)) == render(profiles, original)
 for entry in entries:
     render(profiles, original.replace(entry, ''), reject=True)
 for broken in [
     original.replace(begin, ''), original.replace(end, ''), begin + original, original + end,
+    '    ' + begin + original, original + '\t' + end, original.replace(begin, 'echo ' + begin),
     original.replace(begin, end).replace(end + history, begin + history),
     original.replace(current, current + entries[0]),
     original.replace(current, current + native('unexpected')),

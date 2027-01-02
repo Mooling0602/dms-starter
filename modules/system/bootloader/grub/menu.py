@@ -116,7 +116,8 @@ def menu(profiles):
 
 def install(manifest, system, config, checker):
     original = config.read_text()
-    parts = re.split(r'^# (BEGIN|END) current boot profiles\n', original, flags=re.M)
+    # The native graphics setup can leave indentation before extraConfig.
+    parts = re.split(r'^[ \t]*# (BEGIN|END) current boot profiles\n', original, flags=re.M)
     if len(parts) != 5 or parts[1::2] != ['BEGIN', 'END']:
         raise MenuError('Expected a single marked current generation')
     before, current, after = parts[::2]
