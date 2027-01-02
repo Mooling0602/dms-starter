@@ -21,19 +21,6 @@ in
       };
     }
     (lib.mkIf (!config.isSpecialisation && profiles != [ ]) {
-      assertions = [
-        {
-          assertion = lib.allUnique (map (p: p.id) profiles)
-            && lib.all (p: lib.allUnique (map (v: v.gpu) p.variants)) profiles;
-          message = "Boot profile IDs and each profile's GPU choices must be unique.";
-        }
-        {
-          assertion = lib.all (p: lib.all (v: v.specialisation == null
-            || builtins.hasAttr v.specialisation config.specialisation) p.variants) profiles;
-          message = "Boot profiles must refer to direct NixOS specialisations.";
-        }
-      ];
-
       boot.loader.grub = {
         # Keep NixOS in charge of the kernel, initrd, secrets and history.
         # Only the current generation is bracketed for the menu renderer.

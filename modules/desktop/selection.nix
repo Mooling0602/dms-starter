@@ -5,6 +5,7 @@
 
 let
   implementations = import ./implementations.nix;
+  titles = { noctalia = "Noctalia"; dms = "DankMaterialShell"; kde-plasma = "KDE Plasma"; };
   modulesFor = id:
     let extension = ../../hosts + "/${hostname}/desktop/${id}/default.nix";
     in [ implementations.${id} ] ++ lib.optional (builtins.pathExists extension) extension;
@@ -24,11 +25,27 @@ let
       "my.enabledDesktopLists contains an unregistered desktop.";
     [ base ] ++ lib.remove base enabled;
 
-  child = id: {
-    disabledModules = lib.optionals (id != base) (modulesFor base);
-    imports = lib.optionals (id != base) (modulesFor id);
-    my.desktopLayer = id;
+  # Without a renderer selector, only a change of desktop needs a child.
+  policy = if variants != null then variants { inherit lib base desktops; } else {
+    choices = id: [ { gpu = null; specialisation = if id == base then null else id; } ];
   };
+  profiles = map (id: {
+    inherit id;
+    title = titles.${id} or id;
+    variants = policy.choices id;
+  }) desktops;
+  publish = builtins.length profiles > 1 || builtins.length (builtins.head profiles).variants > 1;
+
+  children = profile: let replace = profile.id != base; in map (variant:
+    lib.nameValuePair variant.specialisation {
+      configuration = {
+        disabledModules = lib.optionals replace (modulesFor base);
+        imports = lib.optionals replace (modulesFor profile.id)
+          ++ lib.optional (policy ? configure) (policy.configure variant);
+        my.desktopLayer = profile.id;
+      };
+    }
+  ) (builtins.filter (v: v.specialisation != null) profile.variants);
 in
 assert lib.assertMsg (implementations ? ${my.desktop}) "my.desktop must name a registered desktop.";
 {
@@ -36,12 +53,10 @@ assert lib.assertMsg (implementations ? ${my.desktop}) "my.desktop must name a r
   config = lib.mkMerge [
     { inherit my; }
     { my.desktopLayer = lib.mkDefault base; }
-    (lib.mkIf (!config.isSpecialisation) (
-      if variants != null then variants { inherit lib base desktops child; }
-      else {
-        # With one renderer the base needs no specialisation or GPU label.
-        specialisation = lib.genAttrs (builtins.tail desktops) (id: { configuration = child id; });
-      }
-    ))
+    (lib.mkIf (!config.isSpecialisation && publish) {
+      system.nixos.tags = policy.tags or [ ];
+      provide.my.bootProfiles = profiles;
+      specialisation = builtins.listToAttrs (lib.concatMap children profiles);
+    })
   ];
 }

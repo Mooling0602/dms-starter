@@ -8,28 +8,56 @@ import tempfile
 from pathlib import Path
 
 
+class MenuError(ValueError):
+    """The manifest and native current generation cannot be paired safely."""
+
+
 def current_entries(section):
     # Match only native Linux entries. Never infer a target from a translated
     # title, entry index or generation number. Keep the entire command body.
     entries = {}
-    for body in re.findall(r'^menuentry [^\n]+ \{\n(.*?)^\}$', section, re.M | re.S):
-        init = re.search(r'^ +linux \S+ init=(\S+)', body, re.M)
-        if init and re.search(r'^ +initrd ', body, re.M):
-            entries[init[1]] = body
+    preamble, *blocks = re.split(r'^menuentry ', section, flags=re.M)
+    if preamble.strip():
+        raise MenuError('Unexpected text before the current generation')
+    for block in blocks:
+        match = re.fullmatch(r'[^\n]+ \{\n(.*?\n)\}\s*', block, re.S)
+        if not match or re.search(r'^\}$', match[1], re.M):
+            raise MenuError('Unexpected native menu entry format')
+        body = match[1]
+        commands = [line.split() for line in body.splitlines() if line.strip()]
+        boot = [cmd for cmd in commands if cmd[0] in ('linux', 'initrd')]
+        if [cmd[0] for cmd in boot] != ['linux', 'initrd'] or len(boot[1]) < 2:
+            raise MenuError('Expected one Linux command and one initrd command per entry')
+        init = [arg[5:] for arg in boot[0][2:] if arg.startswith('init=')]
+        if len(init) != 1 or not init[0] or init[0] in entries:
+            raise MenuError('Missing or ambiguous native init path')
+        entries[init[0]] = body
     return entries
 
 
 def bind_profiles(profiles, system, entries):
+    remaining = entries.copy()
+    base_count = 0
+    bound = []
     for profile in profiles:
-        available = []
+        choices = []
         for variant in profile['variants']:
             name = variant['specialisation']
-            target = system / 'specialisation' / name if name else system
-            body = entries.get(str((target / 'init').resolve()))
-            if body:
-                available.append((variant['gpu'], body))
-        if available:
-            yield profile['id'], profile['title'], available
+            if name is None:
+                base_count += 1
+                target = system
+            else:
+                target = system / 'specialisation' / name
+            init = str((target / 'init').resolve(strict=True))
+            if init not in remaining:
+                raise MenuError(f'Missing or reused native entry for {init}')
+            choices.append((variant['gpu'], remaining.pop(init)))
+        if not choices:
+            raise MenuError('Empty desktop profile')
+        bound.append((profile['id'], profile['title'], choices))
+    if base_count != 1 or remaining:
+        raise MenuError('Expected the base system and every direct specialisation exactly once')
+    return bound
 
 
 def menu(profiles):
@@ -41,6 +69,8 @@ def menu(profiles):
     for desktop, _, choices in profiles:
         key = desktop.replace('-', '_')
         yield f'if [ "$last_desktop" = "{desktop}" ]; then set desktop={desktop}; fi'
+        if len(choices) == 1:
+            continue
         yield f'export last_gpu_{key}'
         yield f'set gpu_{key}={choices[0][0]}'
         for gpu, _ in choices:
@@ -51,8 +81,12 @@ def menu(profiles):
     for desktop, title, choices in profiles:
         key = desktop.replace('-', '_')
         for gpu, body in choices:
-            yield f'if [ "$desktop" = "{desktop}" -a "$gpu_{key}" = "{gpu}" ]; then'
-            yield f'menuentry "Boot {title} ({gpu})" --id boot-last {{'
+            condition = f'"$desktop" = "{desktop}"'
+            if len(choices) > 1:
+                condition += f' -a "$gpu_{key}" = "{gpu}"'
+            label = f'{title} ({gpu})' if len(choices) > 1 else title
+            yield f'if [ {condition} ]; then'
+            yield f'menuentry "Boot {label}" --id boot-last {{'
             yield body
             yield '}'
             yield 'fi'
@@ -66,10 +100,14 @@ def menu(profiles):
             label, entry = (gpu, f'gpu-{gpu}') if len(choices) > 1 else (title, f'desktop-{desktop}')
             yield f'menuentry "{label}" --id {entry} {{'
             yield 'if [ -z "$boot_once" ]; then'
-            yield f'  if [ "$last_desktop" != "{desktop}" -o "$last_gpu_{key}" != "{gpu}" ]; then'
-            yield f'    set last_desktop={desktop}'
-            yield f'    set last_gpu_{key}={gpu}'
-            yield f'    if ! save_env last_desktop last_gpu_{key}; then echo "Cannot save boot preferences"; fi'
+            preferences = {'last_desktop': desktop}
+            if len(choices) > 1:
+                preferences[f'last_gpu_{key}'] = gpu
+            changed = ' -o '.join(f'"${k}" != "{v}"' for k, v in preferences.items())
+            yield f'  if [ {changed} ]; then'
+            for name, value in preferences.items():
+                yield f'    set {name}={value}'
+            yield f'    if ! save_env {" ".join(preferences)}; then echo "Cannot save boot preferences"; fi'
             yield '  fi'
             yield 'fi'
             yield body
@@ -80,12 +118,12 @@ def menu(profiles):
 
 def install(manifest, system, config, checker):
     original = config.read_text()
-    before, begin, rest = original.partition('# BEGIN current boot profiles\n')
-    current, end, after = rest.partition('# END current boot profiles\n')
+    parts = re.split(r'^# (BEGIN|END) current boot profiles\n', original, flags=re.M)
+    if len(parts) != 5 or parts[1::2] != ['BEGIN', 'END']:
+        raise MenuError('Expected a single marked current generation')
+    before, current, after = parts[::2]
     entries = current_entries(current)
-    profiles = list(bind_profiles(json.loads(manifest.read_text()), system, entries))
-    if not begin or not end or not profiles:
-        sys.exit('Unrecognized current boot entries, leaving the native GRUB menu intact')
+    profiles = bind_profiles(json.loads(manifest.read_text()), system, entries)
 
     # Never overwrite the native menu with a partial or invalid configuration.
     shortcuts = '\n'.join(menu(profiles))
@@ -98,4 +136,7 @@ def install(manifest, system, config, checker):
 
 
 if __name__ == '__main__':
-    install(*map(Path, sys.argv[1:]))
+    try:
+        install(*map(Path, sys.argv[1:]))
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        sys.exit(f'Cannot generate boot shortcuts, leaving the native GRUB menu intact: {error}')
