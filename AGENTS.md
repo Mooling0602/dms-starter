@@ -22,6 +22,7 @@ This file contains working rules for coding agents. Project facts and design dec
 6. **Respect user-controlled actions.** Installations, removals, desktop switches, system activation, commits, and pushes require explicit user authorization. Safe read-only inspection is allowed.
 7. **Load optional and application modules through the helper.** Do not import modules under `modules/optional/` or `apps/` directly. Import them through `utils/optional_import.nix` so missing paths are skipped with a warning.
 8. **Regenerate affected flakes after input or metadata changes.** From the repository root, run `nix run .#write-flake` for x86_64 and `nix run '.?dir=platforms/aarch64-linux#write-flake'` for ARM. Regenerate both after shared changes. Inspect and stage each generated `flake.nix`. Do not edit generated headers or literal inputs by hand. Keep lock updates scoped to the intended entry.
+9. **Show the full commit message when reporting a commit to the user.** Read the recorded message with `git show -s --format=%B <commit>` and display it verbatim in a code block, including the subject, body, and any trailers. Preserve line breaks and blank lines. Never substitute a summary or the subject alone for the full message.
 
 ## Protected files
 
