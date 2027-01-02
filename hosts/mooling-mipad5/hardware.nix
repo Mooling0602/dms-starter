@@ -5,7 +5,10 @@ let
   kernel = inputs.nabu.packages.aarch64-linux.kernel;
 in
 {
-  imports = [ inputs.nabu.nixosModules.xiaomi-pad-5 ];
+  imports = [
+    inputs.nabu.nixosModules.xiaomi-pad-5
+    ./iris.nix
+  ];
 
   # == Platform ==============================================================
   nixpkgs.flake.setNixPath = false;
@@ -34,6 +37,12 @@ in
     nabuPkgs.linux-firmware
     nabuPkgs.xiaomi-nabu-firmware
   ];
+  # Only an explicit device open should start the verified Venus firmware.
+  hardware.xiaomi-nabu.iris = {
+    firmwareSha256 = "9d4af65d7ede845e900f1b29ff425b7a8e2947056e695e246e58a2091445a085";
+    allowFirmwareBoot = true;
+    cachedCapture = true;
+  };
 
   # == Hardware quirks =======================================================
   # The generic system module enables thermald, which is x86-only and has no

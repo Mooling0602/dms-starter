@@ -26,7 +26,18 @@
 
 ### 平板内核、固件和输入设备
 
-- **来源：** 在上游内核支持本机前，使用 [nabu 硬件模块和 CI 内核包](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/tree/8f60f8e1490eedaf0faf864c17d51d0e37dd43fd) 提供 `7.4.0-krjy`。UFS、面板和背光驱动已内建，不叠加 6.17 补丁。按名称而非序号匹配 PMIC RTC。替代固件和工具通过[真机验收](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/blob/8f60f8e1490eedaf0faf864c17d51d0e37dd43fd/TESTING.zh.md)前，保留 [nabu-system](https://github.com/Mooling0602/nabu-nixos-wm/tree/f1e7199f9faad625d4ffa7af666b149f6154d621)。协处理器和 Wi-Fi 关机服务各保留一套。平板禁用仅支持 x86 的 thermald。
+- **来源：** 在上游内核支持本机前，使用 [nabu 硬件模块和 CI 内核包](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/tree/85895e80bf1bfc1ed6892cf2cff8605a98999e9c) 提供 `7.4.0-krjy`。UFS、面板和背光驱动已内建，不叠加 6.17 补丁。按名称而非序号匹配 PMIC RTC。替代固件和工具通过[真机验收](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/blob/85895e80bf1bfc1ed6892cf2cff8605a98999e9c/TESTING.zh.md)前，保留 [nabu-system](https://github.com/Mooling0602/nabu-nixos-wm/tree/f1e7199f9faad625d4ffa7af666b149f6154d621)。协处理器和 Wi-Fi 关机服务各保留一套。平板禁用仅支持 x86 的 thermald。
+- **Iris 视频：** 图形配置允许在打开设备时启动固件，并启用[可缓存的 CAPTURE MMAP 缓冲区](https://github.com/Kumar-Jy/linux/commit/0a25d34e33aefe3652b10d8a5d47ea8bde0712e3)，供 CPU 读取硬件输出。此前通过的 H.264 短时硬解和硬编测试均未开启缓存，硬编已测至 2560×1600、每秒 60 帧。缓存开启后的表现和持续录屏稳定性仍需分别进行[真机验证](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/blob/85895e80bf1bfc1ed6892cf2cff8605a98999e9c/VIDEO.zh.md)。用以下命令校验合并后的 Venus 镜像，不启动固件。摘要变化时应核实固件来源。摘要一致不代表兼容。
+
+  ```sh
+  drv=$(nix eval --no-update-lock-file --raw \
+    '.?dir=platforms/aarch64-linux#nixosConfigurations.mooling-mipad5.config.system.checks' \
+    --apply 'xs: (builtins.head (builtins.filter (x: x.name == "nabu-check-venus") xs)).drvPath') &&
+    nix build --no-link --print-out-paths "$drv^*"
+  ```
+
+- **Iris 访问限制：** 设备探测就可能导致系统挂死。[主机规则](hosts/mooling-mipad5/iris.nix)让 `qcom-iris-*` 跳过 [V4L 识别](https://github.com/systemd/systemd/blob/v262.2/rules.d/60-persistent-v4l.rules)和[当前登录用户的自动授权](https://github.com/systemd/systemd/blob/v262.2/rules.d/70-uaccess.rules)，将这些节点设为 `root:root`、权限 `0600`，并关闭 WirePlumber 主配置的视频采集探测。这不能阻止特权进程探测。确认自动探测和普通用户访问安全后再解除限制。驱动、systemd 或 WirePlumber 变化后，运行 `nix eval --impure --json --file tests/platforms-eval.nix`，并构建平板系统以检查合并后的规则。
+- **启动核验：** 图形登录后检查 `cat /sys/module/qcom_iris/parameters/{allow_fw_boot,cached_capture}` 两项均输出 `Y`。按 sysfs 名称定位两个 Iris 节点，以桌面用户身份确认均无读写权限，查看 `journalctl -b -k -g 'iris|venus|video-codec'`，不要打开节点。若开启缓存导致异常，在 [hardware.nix](hosts/mooling-mipad5/hardware.nix) 中关闭 `cachedCapture`。若要关闭 `allowFirmwareBoot`，也必须关闭 `cachedCapture`。配置变化时同步更新[平台测试](tests/platforms-eval.nix)。
 - **RTC 和电量计：** [7.4 的 SDAM 驱动](https://github.com/Kumar-Jy/linux/blob/429a668ef3e9f93d0f482ddc62ffb33f5b238635/drivers/nvmem/qcom-spmi-sdam.c#L165-L172)已将寄存器前缀和 PBS 触发寄存器计入 NVMEM 地址范围，不要重复应用 7.3 的补丁。启动后执行 `timedatectl status` 和 `journalctl -b -k -g 'rtc-pm8xxx|qcom-fg'`，确认 PMIC RTC 注册成功且两个驱动均未报 `-34`。仅网络校时成功不能证明 RTC 正常。
 - **音频：** [板级 UCM 配置](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/blob/8f60f8e1490eedaf0faf864c17d51d0e37dd43fd/ucm.nix)负责双向 `HiFi` 和仅播放的 `HiFi-Playback`，不再使用主机混音脚本或重复的音量规则。冷启动后，用 `wpctl status` 确认真正的扬声器和麦克风已被选为默认设备。检查播放路由、四个功放的 4 ms 渐变和实际模拟增益。UCM 不设置增益，不要为补偿音量而调高增益。按上文的真机验收说明核实功放保护和校准。播放异常时退回已验证的系统配置。
 - **音量与停录：** [板级音量规则](https://github.com/Mooling0602/nixos-hardware-xiaomi-nabu/blob/8f60f8e1490eedaf0faf864c17d51d0e37dd43fd/modules/audio.nix)仅为内置声卡设置初始值，已保存的音量优先。用 `wpctl get-volume @DEFAULT_AUDIO_SINK@` 和 `wpctl get-volume @DEFAULT_AUDIO_SOURCE@` 检查实际音量。经许可试播前确认输出低于 30%。经许可录音后，对照空闲基线检查 `TX5 HPF cut off` 和 `TX6 HPF cut off`，并检查 `journalctl -b -k -g 'underflow error on TX port 5'`。不要写死截止频率。停止 WirePlumber 前先切换到 `off`。

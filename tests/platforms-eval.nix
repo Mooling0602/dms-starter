@@ -79,6 +79,21 @@ in
     assert !config.boot.initrd.includeDefaultModules;
     assert builtins.elem "https://xiaomi-nabu.cachix.org" config.nix.settings.extra-substituters;
     true;
+  tablet-iris =
+    let
+      iris = config.hardware.xiaomi-nabu.iris;
+      video = config.services.pipewire.wireplumber.extraConfig."99-nabu-iris";
+      checks = map (check: check.name) config.system.checks;
+    in
+    assert builtins.attrNames config.specialisation == [ ];
+    assert iris.firmwareSha256 != null && iris.allowFirmwareBoot && iris.cachedCapture;
+    assert builtins.elem "nabu-check-venus" checks && builtins.elem "nabu-iris-check-udev" checks;
+    assert config.environment.etc."modprobe.d/nabu-iris.conf".text ==
+      "options qcom_iris allow_fw_boot=1 cached_capture=1\n";
+    assert config.systemd.defaultUnit == "graphical.target" && config.systemd.services.greetd.enable;
+    assert config.systemd.user.services.wireplumber.enable;
+    assert video."wireplumber.profiles".main."hardware.video-capture" == "disabled";
+    true;
   tablet-audio =
     let
       profile = pkgs.callPackage (arm.inputs.nabu + "/ucm.nix") { manageSpeaker = true; };
