@@ -3,11 +3,9 @@ let
   flake = builtins.getFlake (toString ../.);
   laptop = flake.nixosConfigurations.mooling-laptop;
   inherit (laptop) pkgs;
-  inherit (pkgs) lib;
   installer = desktop: multipleDesktops: let
     host = laptop.extendModules {
       modules = [ {
-        my.bootloader = lib.mkForce "grub";
         disabledModules = [ (flake.outPath + "/hosts/mooling-laptop/desktop/default.nix") ];
         imports = [ (import (flake.outPath + "/modules/desktop/selection.nix") {
           my = {

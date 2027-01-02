@@ -3,7 +3,7 @@
 {
   imports = [ ../../modules/system/bootloader ];
 
-  my.bootloader = "systemd-boot";
+  my.bootloader = "grub";
   boot.loader.efi.canTouchEfiVariables = lib.mkIf (config.my.bootloader == "systemd-boot") true;
   boot.loader.grub.efiSupport = lib.mkIf (config.my.bootloader == "grub") true;
 

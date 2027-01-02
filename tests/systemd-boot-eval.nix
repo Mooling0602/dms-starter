@@ -4,7 +4,10 @@ let
   root = toString ../.;
   x86 = builtins.getFlake root;
   arm = builtins.getFlake (root + "?dir=platforms/aarch64-linux");
-  laptop = x86.nixosConfigurations.mooling-laptop.config;
+  # Exercise the laptop fallback without changing its configured GRUB backend.
+  laptop = (x86.nixosConfigurations.mooling-laptop.extendModules {
+    modules = [ { my.bootloader = x86.inputs.nixpkgs.lib.mkForce "systemd-boot"; } ];
+  }).config;
   tablet = arm.nixosConfigurations.mooling-mipad5.config;
   tabletBoth = (arm.nixosConfigurations.mooling-mipad5.extendModules {
     modules = [ { my.compositors = [ "umbriel" "niri" ]; } ];

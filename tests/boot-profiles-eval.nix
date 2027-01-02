@@ -3,11 +3,8 @@ let
   flake = builtins.getFlake (toString ../.);
   inherit (flake.inputs.nixpkgs) lib;
   inherit (flake.nixosConfigurations) mooling-laptop vmware;
-  grub = multipleDesktops: (mooling-laptop.extendModules {
-    modules = [ {
-      my.bootloader = lib.mkForce "grub";
-      my.multipleDesktops = multipleDesktops;
-    } ];
+  single = (mooling-laptop.extendModules {
+    modules = [ { my.multipleDesktops = false; } ];
   }).config;
   multi = (vmware.extendModules {
     modules = [ {
@@ -56,8 +53,11 @@ in
     assert multi.specialisation.dms.configuration.my.desktopLayer == "dms";
     assert valid profiles;
     check multi 2;
-  gpus = check (grub false) 2;
-  desktops-and-gpus = check (grub true) 4;
+  gpus = check single 2;
+  desktops-and-gpus = let c = mooling-laptop.config; in
+    assert c.boot.loader.grub.efiSupport && !c.boot.loader.grub.efiInstallAsRemovable;
+    assert !c.boot.loader.efi.canTouchEfiVariables;
+    check c 4;
   gpu-mismatch = let
     wrong = (mooling-laptop.extendModules {
       modules = [ { my.laptopCompositorGpu = "nvidia"; } ];
