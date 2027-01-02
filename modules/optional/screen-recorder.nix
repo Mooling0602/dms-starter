@@ -19,10 +19,8 @@
   ];
 
   # Region-recording toggle script (gpu-screen-recorder + slurp).
-  # Invoked from the Mod+Alt+G binding of the active desktop: DMS keeps
-  # it in the runtime ~/.config/niri/config.kdl (see the DMS with Niri section in
-  # CONTEXT.md), the Noctalia niri compositor declares it in
-  # modules/desktop/noctalia/compositor/niri/niri-config.kdl.
+  # Both Niri desktops declare Mod+Alt+G in their compositor modules:
+  # DMS in binds.nix and Noctalia in niri-config.kdl.
   # The first press selects a region with slurp and starts recording, the next
   # sends SIGINT to stop and flush the file.
   home.file.".local/bin/region-record" = {

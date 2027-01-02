@@ -12,7 +12,7 @@ in
   ];
 
   config = {
-    my.compositor = lib.mkDefault "umbriel";
+    my.defaultCompositor = lib.mkDefault "umbriel";
     my.loginManager = lib.mkDefault "noctalia-greeter";
     provide.my.compositorCandidates = [ "umbriel" "niri" ];
     provide.my.loginManagerCandidates = [ "noctalia-greeter" "dux-greeter" ];
@@ -24,7 +24,22 @@ in
       }
     ];
 
-    home-manager.sharedModules = [ ./shell.nix ];
+    home-manager.sharedModules = [ ./shell.nix ./xdg-portals.nix ];
+
+    # Native session launchers publish XDG_CURRENT_DESKTOP and tear down
+    # graphical-session.target on logout. Never start a compositor from a
+    # portal request. Requisite checks the running service without pulling it in.
+    systemd.user.services = let
+      backend = name: {
+        enableDefaultPath = false;
+        unitConfig.ConditionEnvironment = "XDG_CURRENT_DESKTOP=${name}";
+        requisite = [ "${name}.service" ];
+        after = [ "${name}.service" ];
+      };
+    in {
+      xdg-desktop-portal-gnome = lib.mkIf config.programs.niri.enable (backend "niri");
+      xdg-desktop-portal-umbriel = lib.mkIf config.programs.umbriel.enable (backend "umbriel");
+    };
     xdg.sounds.enable = true;
 
     security.polkit.extraConfig = ''

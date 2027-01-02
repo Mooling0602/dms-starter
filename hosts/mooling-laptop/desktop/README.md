@@ -1,7 +1,27 @@
 # Host-specific desktop configuration
 
-This directory holds desktop overrides for `mooling-laptop`. Select the active desktop with the static `desktop` binding in `hosts/mooling-laptop/default.nix`, then keep device-specific desktop settings under the matching subdirectory.
+Edit [default.nix](default.nix) to select the base desktop and the desktop modules to build:
 
-For DMS Niri and Noctalia Niri or Umbriel, the normal boot entry selects Intel for compositor rendering. The `nvidia-compositor` specialisation selects NVIDIA instead. NVIDIA PRIME offload remains available to games in both modes. systemd-boot lists both entries separately and does not provide a collapsible submenu. Test the new generation before relying on either choice and keep a previous generation as a fallback.
+```nix
+my.desktop = "noctalia";
+my.enabledDesktopLists = [ "noctalia" "dms" ];
+```
+
+`my.multipleDesktops` defaults to `true`. The list must contain the base and at least one other supported desktop, without duplicates. Reordering it never changes the base. [variants.nix](variants.nix) adds the GPU choices. A child that changes desktops replaces both the inherited implementation and its host extension.
+
+For one desktop, add `my.multipleDesktops = false;` in the same declaration. Keep the list for later or remove it. With Noctalia this builds only `noctalia-intel` and `noctalia-nvidia`, both with Umbriel and Niri via F3. With `my.desktop = "dms";` it builds only `dms-intel` and `dms-nvidia`, both with Niri. Login sessions never add boot entries.
+
+By default systemd-boot lists four entries for the same generation. Choose the desktop and render GPU at boot, then choose the session at login. NVIDIA PRIME application offload remains available in both modes.
+
+| Entry | Desktop | Renderer | Login |
+| --- | --- | --- | --- |
+| `noctalia-intel` (default) | Noctalia | Intel | Noctalia Greeter: Umbriel (default) or Niri via F3 |
+| `noctalia-nvidia` | Noctalia | NVIDIA | Noctalia Greeter: Umbriel (default) or Niri via F3 |
+| `dms-intel` | DMS | Intel | Dux Greeter: Niri |
+| `dms-nvidia` | DMS | NVIDIA | Dux Greeter: Niri |
+
+Look for `noctalia-intel` in the system label after the generation number. It identifies the base system, not a fourth specialisation. The other three names appear before the generation number. Generation 93 still uses the untagged base and `nvidia-compositor` for Noctalia.
+
+Run `nix eval --offline --impure --json --file tests/laptop-desktops-eval.nix` from the repository root to check the mapping and desktop isolation. Keep a tested fallback with the current storage layout. On this laptop, never boot generation 86 or earlier.
 
 [简体中文](README.zh.md)

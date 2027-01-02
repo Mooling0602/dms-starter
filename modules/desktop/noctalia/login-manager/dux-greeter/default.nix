@@ -25,10 +25,10 @@
     provide.my.loginManagerDisplayProtocol = "wayland";
     # Dux runs its own niri for the greeter even when the user session is Umbriel.
     programs.niri.enable = true;
-    # The niri NixOS module otherwise defaults autologin to niri even when it is
-    # only a greeter dependency. Hosts can still explicitly override this.
-    services.displayManager.defaultSession = lib.mkIf (config.my.compositor == "umbriel")
-      (lib.mkOverride 900 "umbriel");
+    # Both NixOS compositor modules append packages at normal priority.
+    # Keep Niri available to Dux without advertising an unconfigured login.
+    services.displayManager.sessionPackages = lib.mkIf (config.my.compositors == [ "umbriel" ])
+      (lib.mkForce [ config.programs.umbriel.package ]);
     services.displayManager.dux-greeter = {
       enable = true;
       compositor.name = "niri";

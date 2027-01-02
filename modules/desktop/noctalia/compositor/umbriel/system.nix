@@ -34,7 +34,7 @@ let
   '';
 in
 {
-  config = lib.mkIf (config.my.compositor == "umbriel") {
+  config = lib.mkIf (builtins.elem "umbriel" config.my.compositors) {
     provide.my.compositorDisplayProtocol = "wayland";
     programs.umbriel = {
       enable = true;

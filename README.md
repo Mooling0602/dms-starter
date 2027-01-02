@@ -37,29 +37,29 @@ Alternatively, `./eval-check.sh mooling-mipad5` selects the entry by hostname. R
 { config, hostname, lib, ... }:
 
 let
-  desktop = "noctalia";
   noDisplay = false;
-  desktopModules = import ../../modules/desktop/implementations.nix;
-  hostDesktop = ./desktop/${desktop}/default.nix;
 in
 {
   my.username = "user";
   my.hostname = hostname;
   my.locale = "en_US.UTF-8";
   my.noDisplay = noDisplay;
-  my.desktopLayer = lib.mkIf (!noDisplay) desktop;
   my.displayScale = 1.0;
 
   imports = [
     /* system, home, and host modules */
-  ] ++ lib.optionals (!noDisplay) [ desktopModules.${desktop} ]
-    ++ lib.optionals (!noDisplay && builtins.pathExists hostDesktop) [ hostDesktop ];
+  ] ++ lib.optionals (!noDisplay) [
+    (import ../../modules/desktop/selection.nix {
+      my.desktop = "noctalia";
+      my.multipleDesktops = false;
+    })
+  ];
 
   networking.hostName = config.my.hostname;
 }
 ```
 
-`imports` is evaluated before `config`, so module paths use static `let` bindings. Desktop implementations are registered in `modules/desktop/implementations.nix`; a host desktop extension is loaded only when its `default.nix` exists. Headless hosts load neither. See [ARCHITECTURE.md](ARCHITECTURE.md) for the layer boundaries and option rules.
+`imports` is evaluated before `config`. Set `my.desktop` in the declaration passed to [the selector](modules/desktop/selection.nix), not in a later override. It imports the registered implementation and its host extension if present. Headless hosts load neither. See [ARCHITECTURE.md](ARCHITECTURE.md) for the layer boundaries and option rules.
 
 ## Inputs and layout
 
@@ -94,18 +94,33 @@ A desktop layer owns its compositor and login-manager sublayers. The selected de
 
 Desktop-specific Home Manager modules are mounted by the selected desktop layer through `home-manager.sharedModules`. Desktop-independent modules belong in the Home layer. This prevents services and activation steps from another desktop remaining active after a switch.
 
+`my.multipleDesktops` defaults to `true`. List at least two distinct desktop names in `my.enabledDesktopLists`, including `my.desktop`. The base desktop does not depend on list order. Set `my.multipleDesktops = false` to ignore the list and build only `my.desktop`. This does not change `my.compositors` or the login session choices.
+
+The [laptop policy](hosts/mooling-laptop/desktop/default.nix) builds [four boot choices](hosts/mooling-laptop/desktop/README.md), or two GPU choices in single desktop mode. VMware and the tablet explicitly select one desktop and have one NixOS target per generation.
+
 ### Noctalia
 
 `modules/desktop/noctalia/` supports:
 
-- `my.compositor`: `umbriel` (default) or `niri`.
+- `my.defaultCompositor`: `umbriel` (default) or `niri`. `my.compositor` remains an alias.
+- `my.compositors`: login sessions, normally just the default. The laptop enables `[ "umbriel" "niri" ]` on both GPUs. Use F3 in Noctalia Greeter to choose a session without rebuilding or changing GPUs.
 - `my.loginManager`: `noctalia-greeter` (default) or `dux-greeter`.
 
-A host using Noctalia sets `desktop = "noctalia"` and places hardware-specific overrides under `hosts/<host>/desktop/noctalia/`. With both `my.solarLocation` coordinates declared, the theme follows sunrise and sunset; without them it defaults to dark. Noctalia runtime settings can override declared defaults.
+Place hardware-specific Noctalia overrides under `hosts/<host>/desktop/noctalia/`. With both `my.solarLocation` coordinates declared, the theme follows sunrise and sunset; without them it defaults to dark. Noctalia runtime settings can override declared defaults.
 
 ### DankMaterialShell with Niri
 
-Home Manager declares DMS's Niri entry configuration at `~/.config/niri/config.kdl` and the generated `hm.kdl`. DMS generates and owns the included `~/.config/niri/dms/*.kdl` fragments. Initial DMS theme, font, icon, and wallpaper state is seeded as writable files under `~/.config/dms/config.d/` and `~/.local/state/dms/`, so the settings window can change it afterward. DMS runs as a systemd user service.
+Home Manager generates `~/.config/niri/config.kdl` and its `hm.kdl` base, including the laptop's selected render device. Niri uses its standard configuration path. DMS runs as a systemd user service and manages only the optional `~/.config/niri/dms/*.kdl` fragments within the Niri directory.
+
+The default bindings in `modules/desktop/dms/compositor/niri/binds.nix` work even if `dms/binds.kdl` is empty. Use `Mod+Space` for the launcher, `Mod+T` for the default terminal, `Mod+D` for the overview, `Mod+Alt+L` to lock and `Mod+Shift+Slash` for shortcuts. `Mod+Shift+Space` releases input capture. With the screen recorder module, `Mod+Shift+X` annotates a region and `Mod+Alt+G` toggles region recording.
+
+Home Manager generates a read-only `~/.config/dms/settings.json` from `modules/desktop/dms/theme-defaults/settings.json` and host settings. To keep GUI changes, review `dms ipc call settings dump` while DMS is running and add the desired keys to the repository. Wallpaper and mode changes persist separately in `~/.local/state/dms/session.json`, initialized only when absent.
+
+With valid nonzero `my.solarLocation` coordinates, new DMS sessions follow sunrise and sunset without IP location. For an existing session, activation fills in a missing coordinate pair only if location scheduling is already enabled and IP location is off. DMS keeps control of subsequent changes, including manual coordinates and time schedules.
+
+Before the first activation on an existing installation, back up the old settings and review `~/.config/dms/config.d/*.json`. Move the old `00-nixos.json` outside `config.d` after preserving any customizations. DMS loads these files after the main settings, so even an unchanged old copy can override future updates. Leave the session file in place.
+
+Both desktops use `~/.config/qt6ct/qt6ct.conf`. Noctalia saves the writable file as `qt6ct.conf.writable` before linking its declared configuration. After removing the link, Home Manager restores the writable file for DMS. If both paths are absent, it creates a writable configuration selecting `DankMatugen.colors`. Existing `.backup` files are not used for this handoff. Use generations containing the change on both sides when switching desktops.
 
 ## Switching from Clash Verge to Clash Nyanpasu
 
@@ -153,7 +168,7 @@ du -sh /nix/store
 
 ## Configuration boundaries
 
-- DMS's Niri entry configuration is declared by Home Manager, while DMS-owned fragments and seeded settings remain writable.
+- Home Manager owns the DMS settings and Niri entry configuration. DMS owns its session state and writable Niri fragments.
 - Noctalia's Niri configuration is declarative, with a separate writable `custom.kdl` overlay.
 - DMS/Niri snapshots under `user_profiles/<username>/desktop-config/` are for backup and review. Automatic restoration was removed by the refactor.
 - NvChad Lua configuration comes from `github:Mooling0602/NvCfg`; this repository keeps the wrapper and runtime dependencies.

@@ -5,7 +5,7 @@
 { config, lib, pkgs, ... }:
 
 {
-  config = lib.mkIf (config.my.compositor == "umbriel") {
+  config = lib.mkIf (builtins.elem "umbriel" config.my.compositors) {
     programs.umbriel.package = pkgs.umbriel.override {
       wlroots_0_20 = pkgs.wlroots_0_20.overrideAttrs (old: {
         patches = (old.patches or [ ]) ++ [

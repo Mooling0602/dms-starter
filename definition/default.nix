@@ -21,7 +21,10 @@ let
     && builtins.match "[a-z0-9]([a-z0-9-]*[a-z0-9])?" name != null;
 in
 {
-  imports = [ ./bootloader.nix ];
+  imports = [
+    ./bootloader.nix
+    (lib.mkAliasOptionModule [ "my" "compositor" ] [ "my" "defaultCompositor" ])
+  ];
 
   options.my = {
     hostname = lib.mkOption {
@@ -112,15 +115,36 @@ in
       default = "auto";
       description = "Required display protocol, or auto to allow different protocols.";
     };
+    desktop = lib.mkOption {
+      type = lib.types.nullOr lib.types.nonEmptyStr;
+      default = null;
+      description = "Base desktop of the host, also used when multiple desktops are disabled.";
+    };
+    multipleDesktops = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = "Build all enabled desktops. Set false explicitly to build only my.desktop.";
+    };
+    enabledDesktopLists = lib.mkOption {
+      type = lib.types.listOf lib.types.nonEmptyStr;
+      default = [ ];
+      description = "Desktop module names to build in multi-desktop mode, including my.desktop.";
+    };
     desktopLayer = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      description = "Selected desktop implementation.";
+      description = "Desktop implementation active in this boot target.";
     };
-    compositor = lib.mkOption {
+    defaultCompositor = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      description = "Selected compositor, or null for the desktop default.";
+      description = "Default login session within the selected desktop.";
+    };
+    compositors = lib.mkOption {
+      type = lib.types.listOf lib.types.nonEmptyStr;
+      default = lib.optional (cfg.defaultCompositor != null) cfg.defaultCompositor;
+      defaultText = lib.literalExpression "[ config.my.defaultCompositor ]";
+      description = "Compositor sessions configured together for the selected desktop.";
     };
     loginManager = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
@@ -247,8 +271,16 @@ in
       message = "A headless host must not import a desktop implementation; set the host's static noDisplay binding.";
     }
     {
-      assertion = cfg.noDisplay || builtins.elem cfg.compositor provided.compositorCandidates;
-      message = "my.compositor must be one of [ ${lib.concatStringsSep ", " provided.compositorCandidates} ].";
+      assertion = cfg.noDisplay || builtins.elem cfg.defaultCompositor cfg.compositors;
+      message = "my.compositors must include my.defaultCompositor.";
+    }
+    {
+      assertion = cfg.noDisplay || lib.allUnique cfg.compositors;
+      message = "my.compositors must not contain duplicate sessions.";
+    }
+    {
+      assertion = cfg.noDisplay || builtins.all (name: builtins.elem name provided.compositorCandidates) cfg.compositors;
+      message = "my.compositors must only contain sessions from [ ${lib.concatStringsSep ", " provided.compositorCandidates} ].";
     }
     {
       assertion = cfg.noDisplay || builtins.elem cfg.loginManager provided.loginManagerCandidates;

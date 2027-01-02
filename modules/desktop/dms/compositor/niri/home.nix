@@ -19,16 +19,29 @@
     ../../xdg-portals.nix
     niri.homeModules.config
     dms.homeModules.niri
+    ./binds.nix
   ];
 
   programs.niri = {
     # Match the session compositor installed by the NixOS module. niri-flake's
     # own default is Niri 25.08, which cannot evaluate against this nixpkgs.
     package = dmsNiriPackage;
-    # hm.kdl keeps only the session hooks that DMS does not generate. Layout
-    # and appearance stay in DMS's writable dms/*.kdl fragments, which the
-    # generated config includes after hm.kdl.
+    # The base must be usable even before DMS writes its first fragment.
     settings = {
+      input.keyboard.xkb.layout = "cn";
+      hotkey-overlay.skip-at-startup = true;
+
+      # Keep the XWayland input method candidate window out of tiling.
+      window-rules = [ {
+        matches = [ { app-id = "^fcitx$"; } ];
+        open-floating = true;
+        open-focused = false;
+      } ];
+      layer-rules = [ {
+        matches = [ { namespace = "^quickshell$"; } ];
+        place-within-backdrop = true;
+      } ];
+
       # niri-flake renders `border { off; }` when this stays false, which would
       # keep DMS's later border width without turning the border on. Enabling
       # it also triggers the border fix that DMS appends after every include.
@@ -64,8 +77,11 @@
     # DMS runs as a systemd user service, so start-at-login must not also spawn
     # a second DMS instance from Niri.
     enableSpawn = false;
+    # Use our own defaults and let the optional DMS fragment add bindings.
+    enableKeybinds = false;
     includes = {
       enable = true;
+      override = true;
       # DMS 2.3 writes dms/input.kdl but omits "input" from its default
       # filesToInclude list. Listing the full set here makes keyboard and
       # pointer settings from DMS take effect.

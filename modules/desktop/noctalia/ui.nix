@@ -43,6 +43,8 @@
 # and the wallpaper files remain in modules/home/defaults/theme.nix.
 
 {
+  imports = [ ../qt6ct-handoff.nix ];
+
   home.packages = with pkgs; [ adw-gtk3 ];
 
   qt.enable = true;

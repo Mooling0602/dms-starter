@@ -7,11 +7,13 @@
     ./umbriel/gpu.nix
   ];
 
+  my.compositors = lib.mkDefault [ "umbriel" "niri" ];
+
   home-manager.sharedModules = [ {
     programs.noctalia.settings.location.address = "赣州";
   } ] ++
-    lib.optionals (config.my.compositor == "niri") [ ./niri/host.nix ]
-    ++ lib.optionals (config.my.compositor == "umbriel") [
+    lib.optionals (builtins.elem "niri" config.my.compositors) [ ./niri/host.nix ]
+    ++ lib.optionals (builtins.elem "umbriel" config.my.compositors) [
       ./umbriel/host.nix
       ./lockscreen.nix
     ];

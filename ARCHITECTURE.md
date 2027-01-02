@@ -73,8 +73,12 @@ The definition layer is the only place that defines `my.*` options. Other layers
 | `config.my.noDisplay` | Whether the host runs without a graphical desktop | bool, default `false` |
 | `config.my.displayScale` | Default scale for outputs whose binding leaves `scale` null | float, default `1.0` |
 | `config.my.displayProtocol` | Host display-protocol policy | enum `auto`, `wayland`, `x11`, default `auto` |
-| `config.my.desktopLayer` | Selected desktop layer | string, required for graphical hosts |
-| `config.my.compositor` | Selected compositor within the desktop layer | string, nullable, desktop default |
+| `config.my.desktop` | Host base desktop, also the single desktop when multi-desktop mode is off | string, required by the desktop selector |
+| `config.my.multipleDesktops` | Build the enabled desktop list | bool, default `true` |
+| `config.my.enabledDesktopLists` | Registered desktop module names including the base | string list, default `[]`, ignored in single desktop mode |
+| `config.my.desktopLayer` | Active desktop in this boot target | string, required for graphical hosts |
+| `config.my.defaultCompositor` | Default compositor for login, also exposed as `my.compositor` | string, nullable, desktop default |
+| `config.my.compositors` | Login sessions configured within the selected desktop | list of unique strings, defaults to the default compositor alone |
 | `config.my.loginManager` | Selected login manager within the desktop layer | string, nullable, desktop default |
 | `config.my.fileManager.useCustom` | Leave selection of the default file manager to another module | bool, default `false` |
 | `config.my.wine.enableFishOverrides` | Install the system-wide Fish override for Wine environment variables | bool, default `false` |
@@ -88,7 +92,7 @@ Values supplied by layers use `provide.my.*`. The definition layer currently dec
 | `provide.my.compositorCandidates` | Compositors provided by the selected desktop layer | list of strings, default `[ ]` |
 | `provide.my.bootProfiles` | Ordered desktop IDs and titles with GPU choices mapped to direct specialisations or the base system | list of submodules, default `[ ]` for the native menu |
 | `provide.my.loginManagerCandidates` | Login managers provided by the selected desktop layer | list of strings, default `[ ]` |
-| `provide.my.compositorDisplayProtocol` | Protocol declared by the selected compositor | nullable string, default `null` |
+| `provide.my.compositorDisplayProtocol` | Protocol shared by the enabled compositors | nullable string, default `null` |
 | `provide.my.loginManagerDisplayProtocol` | Protocol declared by the selected login manager | nullable string, default `null` |
 | `provide.my.desktopImplementationLoaded` | Whether a desktop implementation was imported | bool, default `false` |
 | `provide.my.x11Monitor` | Logical monitor whose effective scale sets the session-wide X11 `Xft.dpi` | nullable non-empty string, default `null` |
@@ -110,8 +114,8 @@ Values supplied by layers use `provide.my.*`. The definition layer currently dec
 
 ### Graphics and display protocol
 
-- `my.noDisplay = true` skips graphical configuration. `my.desktopLayer`, `my.displayProtocol`, both sublayer protocol declarations, `my.compositor`, `my.loginManager`, `my.displayScale`, `provide.my.x11Monitor`, and `provide.my.displayBindings` are not required.
-- For a graphical host, `my.desktopLayer` is required, and the selected compositor and login manager must each declare a non-`auto` protocol.
+- `my.noDisplay = true` skips graphical configuration. `my.desktopLayer`, `my.displayProtocol`, both sublayer protocol declarations, `my.defaultCompositor`, `my.compositors`, `my.loginManager`, `my.displayScale`, `provide.my.x11Monitor`, and `provide.my.displayBindings` are not required.
+- For a graphical host, `my.desktopLayer` is required. Enabled compositors must agree on one non-`auto` protocol. The login manager declares its own protocol.
 - `my.displayProtocol = "auto"` allows the two sublayers to use different protocols. A sublayer value other than `wayland` or `x11` emits `Unknown display protocol, use on your own risk.` and requires the host policy to remain `auto`. A sublayer declaring `auto` fails with `'auto' can be only declared in config.my.displayProtocol.`
 - A host requiring `wayland` or `x11` requires both sublayers to declare that protocol. A compositor mismatch reports `Host require <protocol> display protocol.` A login-manager mismatch reports `Set config.my.displayProtocol to 'auto' to allow different display protocol with Compositor Layer.`
 - The selected desktop layer publishes `provide.my.compositorCandidates` and `provide.my.loginManagerCandidates`. The definition layer rejects a selected value outside the corresponding set. Selection must still refer to an imported sublayer whose conditional configuration is enabled.
@@ -127,9 +131,11 @@ Values supplied by layers use `provide.my.*`. The definition layer currently dec
 
 ### Desktop layers and sublayers
 
-- A host's static `desktop` binding selects a required implementation registered in `modules/desktop/implementations.nix` and sets `my.desktopLayer`. Optional host-specific extensions live in `hosts/<host>/desktop/<name>/default.nix`; the implementation does not depend on the extension existing. Headless hosts import neither.
+- Each graphical boot target selects exactly one implementation from `modules/desktop/implementations.nix` and sets `my.desktopLayer`. Optional host extensions live in `hosts/<host>/desktop/<name>/default.nix`. Headless hosts import neither.
+- Pass `my.desktop` to `modules/desktop/selection.nix` as a static host declaration. The selector imports the base from that declaration and publishes the same value as `config.my.desktop` in all targets. In multi-desktop mode, `my.enabledDesktopLists` must include the base and at least one other desktop without duplicates. The base comes first in the generated profiles, followed by the remaining desktops in list order.
+- Only `my.multipleDesktops = false` selects the base alone. GPU choices remain host-specific. Without a GPU selector, a single desktop has no specialisations. Neither mode changes `my.compositors`. A direct specialisation for another desktop disables the inherited implementation and extension by path before importing the replacement pair. A child never publishes its own menu.
 - A desktop layer provides `compositor/` and `login-manager/` sublayers. They cannot be used as independent top-level desktop layers or reused across desktop layers as composition units.
-- Sublayers are imported statically. `mkIf` enables the selected implementation based on `my.compositor` or `my.loginManager`. `imports` cannot read `my.*`.
+- Sublayers are imported statically. `mkIf` enables each member of `my.compositors` and the selected `my.loginManager`. `imports` cannot read `my.*`.
 
 ### Solar location
 
@@ -187,7 +193,7 @@ Values supplied by layers use `provide.my.*`. The definition layer currently dec
 - Path: `modules/desktop/<name>/`.
 - Responsibility: final graphical desktop behavior and user experience. Its compositor and login-manager sublayers declare their own display protocols.
 - Cross-layer references: may provide system-layer and Home layers; must provide login-manager and compositor sublayers.
-- Constraints: desktop-specific Home Manager configuration is mounted through `home-manager.sharedModules`. The implementation asserts `my.desktopLayer == baseNameOf ./.`. `provide.my.desktopImplementationLoaded` provides the fallback check. Switching desktops changes the host `let` binding, selecting the registered implementation and any matching host extension. Desktop inputs live in `modules/desktop/<name>/input.nix` and are listed explicitly in the input inventory.
+- Constraints: desktop-specific Home Manager configuration is mounted through `home-manager.sharedModules`. The implementation asserts `my.desktopLayer == baseNameOf ./.`. `provide.my.desktopImplementationLoaded` provides the fallback check. A boot target must not inherit another desktop's Home Manager modules. Desktop inputs live in `modules/desktop/<name>/input.nix` and are listed explicitly in the input inventory.
 
 ### Login-manager layer
 
@@ -201,7 +207,7 @@ Values supplied by layers use `provide.my.*`. The definition layer currently dec
 - Path: `modules/desktop/<desktop>/compositor`.
 - Responsibility: compositor definition, configuration, and features.
 - Cross-layer references: sublayer of a desktop layer; may provide system-layer and Home layers.
-- Constraints: each compositor has its own directory. `system.nix` holds system configuration, and `home.nix` is mounted through `home-manager.sharedModules`. Portal and protocol requirements follow the compositor. Enabled only when `my.compositor` selects it, and declares `provide.my.compositorDisplayProtocol`.
+- Constraints: each compositor has its own directory. `system.nix` holds system configuration, and `home.nix` is mounted through `home-manager.sharedModules`. Each enabled compositor declares `provide.my.compositorDisplayProtocol` and uses its standard configuration path. Session specific portal routes follow the active compositor, not `my.defaultCompositor`.
 
 ### Optional layer
 
@@ -259,7 +265,7 @@ Values supplied by layers use `provide.my.*`. The definition layer currently dec
 4. Without a display, graphical options are not forced or required.
 5. For graphical hosts, `my.desktopLayer` is selected and its implementation is imported.
 6. The compositor and login manager each declare a non-`auto` protocol. An explicit host protocol requires both to match. Unknown protocols are allowed only with `auto` and emit a warning.
-7. Compositor and login-manager selections belong to the candidate sets provided by the desktop layer.
+7. `my.compositors` contains the default, has no duplicates, and is a subset of the desktop's candidates. `my.loginManager` must also belong to its candidate set.
 8. Time zones resolve from explicit value, Chinese locale fallback, then system default.
 9. Solar coordinates are both set or both omitted. Consumers provide a dark fallback when omitted.
 10. Desktop implementations assert `my.desktopLayer == baseNameOf ./.` and use `provide.my.desktopImplementationLoaded` as a fallback.
@@ -280,7 +286,7 @@ Values supplied by layers use `provide.my.*`. The definition layer currently dec
 |---|---|---|
 | `my.hostname` | `my.hostname` | Kept |
 | `my.username` | `my.username` | Kept |
-| `my.desktop` | `my.desktopLayer` | Renamed in code and docs |
+| `my.desktop` | `my.desktop` and `my.desktopLayer` | Host base and active boot target respectively, not aliases |
 | `my.noctalia.compositor` | `my.compositor` | Moved to the generic desktop namespace |
 | `my.noctalia.loginManager` | `my.loginManager` | Moved to the generic desktop namespace |
 | `my.displayScale` | `my.displayScale` | Kept as the fallback for bindings without an explicit scale |

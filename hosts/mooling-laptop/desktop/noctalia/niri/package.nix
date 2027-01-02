@@ -11,7 +11,7 @@ let
 in
 {
   # Test the newer Smithay multi-GPU rendering path. See MAINTENANCE.md.
-  programs.niri.package = lib.mkIf (config.my.compositor == "niri") (pkgs.niri.overrideAttrs (_: {
+  programs.niri.package = lib.mkIf (builtins.elem "niri" config.my.compositors) (pkgs.niri.overrideAttrs (_: {
     version = "26.04-unstable-2026-10-31";
     inherit src;
     cargoDeps = pkgs.rustPlatform.fetchCargoVendor {

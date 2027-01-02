@@ -92,9 +92,13 @@ let
   };
   headlessUnevaluatedGraphics = headless.extendModules {
     modules = [ {
+      my.desktop = lib.mkForce (throw "headless desktop was evaluated");
+      my.multipleDesktops = lib.mkForce (throw "headless desktop mode was evaluated");
+      my.enabledDesktopLists = lib.mkForce (throw "headless desktop list was evaluated");
       my.desktopLayer = lib.mkForce (throw "headless desktopLayer was evaluated");
       my.displayProtocol = lib.mkForce (throw "headless displayProtocol was evaluated");
       my.compositor = lib.mkForce (throw "headless compositor was evaluated");
+      my.compositors = lib.mkForce (throw "headless compositor list was evaluated");
       my.loginManager = lib.mkForce (throw "headless loginManager was evaluated");
       provide.my.compositorCandidates = lib.mkForce (throw "headless compositorCandidates were evaluated");
       provide.my.loginManagerCandidates = lib.mkForce (throw "headless loginManagerCandidates were evaluated");
@@ -115,6 +119,11 @@ let
   fragmentInputs = import ../inputs.nix "x86_64-linux";
 in
 {
+  single-desktop =
+    assert !base.config.my.multipleDesktops && base.config.my.desktop == "noctalia";
+    assert base.config.my.desktopLayer == base.config.my.desktop;
+    assert base.config.specialisation == { } && base.config.provide.my.bootProfiles == [ ];
+    true;
   input-declarations =
     if declaredInputs == fragmentInputs then
       true

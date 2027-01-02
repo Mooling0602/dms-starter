@@ -30,7 +30,7 @@ in
       extraArgs = [
         "--"
         "--session"
-        (if config.my.compositor == "umbriel" then "Umbriel" else "niri")
+        (if config.my.defaultCompositor == "umbriel" then "Umbriel" else "niri")
       ];
 
       # Match the pointer and keyboard of the desktop session.

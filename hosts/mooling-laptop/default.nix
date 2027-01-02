@@ -1,15 +1,7 @@
 { config, lib, pkgs, hostname, ... }:
 
 let
-  # Desktop implementation to load, with an optional host extension.
-  # Must be a let binding: imports evaluate before config, so referring to
-  # config.my.desktopLayer here would recurse infinitely.
-  # desktop = "dms";
-  # desktop = "kde-plasma";
-  desktop = "noctalia";
   noDisplay = false;
-  desktopModules = import ../../modules/desktop/implementations.nix;
-  hostDesktop = ./desktop/${desktop}/default.nix;
   optionalImports = import ../../utils/optional_import.nix;
 in
 
@@ -19,7 +11,6 @@ in
   # declared here so other devices never conflict with this one.
   my.username = "mooling";
   my.hostname = hostname;
-  my.desktopLayer = lib.mkIf (!noDisplay) desktop;
   my.noDisplay = noDisplay;
   my.locale = "zh_CN.UTF-8";
   my.wine.enableFishOverrides = true;
@@ -73,7 +64,7 @@ in
       [
         ./mihomo-bypass.nix
         ../../modules/system/polkit.nix
-        desktopModules.${desktop}
+        ./desktop/default.nix
       ]
       ++ optionalImports [
         ../../apps/clash-nyanpasu/default.nix
@@ -81,8 +72,7 @@ in
         ../../modules/optional/gaming.nix
         ../../modules/optional/wine.nix
       ]
-    )
-    ++ lib.optionals (!noDisplay && builtins.pathExists hostDesktop) [ hostDesktop ];
+    );
 
   zramSwap.enable = true;
   services.earlyoom.enable = true;

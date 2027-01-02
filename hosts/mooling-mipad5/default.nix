@@ -1,17 +1,12 @@
 { config, lib, hostname, pkgs, ... }:
 
 let
-  # Desktop implementation to load. Imports evaluate before config.
-  desktop = "noctalia";
   noDisplay = false;
-  desktopModules = import ../../modules/desktop/implementations.nix;
-  hostDesktop = ./desktop/${desktop}/default.nix;
   optionalImports = import ../../utils/optional_import.nix;
 in
 {
   my.username = "mooling";
   my.hostname = hostname;
-  my.desktopLayer = lib.mkIf (!noDisplay) desktop;
   my.noDisplay = noDisplay;
   my.locale = "zh_CN.UTF-8";
 
@@ -50,15 +45,18 @@ in
       ../../modules/system/packages.nix
       ../../modules/system/services.nix
       ../../modules/system/users.nix
-      ../../modules/system/polkit.nix
-      desktopModules.${desktop}
     ]
     ++ optionalImports [
       ../../apps/firefox.nix
       ../../apps/touchpad-emulator/default.nix
     ]
-    ++ lib.optionals (!noDisplay) (optionalImports [ ../../apps/clash-nyanpasu/default.nix ])
-    ++ lib.optionals (!noDisplay && builtins.pathExists hostDesktop) [ hostDesktop ];
+    ++ lib.optionals (!noDisplay) ([
+      ../../modules/system/polkit.nix
+      (import ../../modules/desktop/selection.nix {
+        my.desktop = "noctalia";
+        my.multipleDesktops = false;
+      })
+    ] ++ optionalImports [ ../../apps/clash-nyanpasu/default.nix ]);
 
   networking.hostName = config.my.hostname;
 

@@ -65,8 +65,14 @@ let
   hm = c.home-manager.users.mooling;
   niriDms = hm.xdg.configFile."niri-config-dms";
   niriBase = hm.xdg.configFile."niri-config";
-  seedScript = hm.home.activation.seedDmsTheme.data;
-  settingsSeed = builtins.fromJSON (
+  binds = hm.programs.niri.settings.binds;
+  seedScript = hm.home.activation.seedDmsSession.data;
+  seedWith = latitude: longitude: (dmsSystem.extendModules {
+    modules = [ { my.solarLocation = { inherit latitude longitude; }; } ];
+  }).config.home-manager.users.mooling.home.activation.seedDmsSession.data;
+  settings = hm.programs.dank-material-shell.settings;
+  settingsFile = hm.xdg.configFile."dms/settings.json";
+  declaredSettings = builtins.fromJSON (
     builtins.readFile ../modules/desktop/dms/theme-defaults/settings.json
   );
   sessionSeed = builtins.fromJSON (
@@ -98,6 +104,18 @@ in
     assert c.provide.my.desktopImplementationLoaded;
     assert hm.programs.niri.package == c.programs.niri.package;
     assert hm.programs.niri.settings != null;
+    assert !(hm.programs.niri.settings.debug ? render-drm-device);
+    assert !(hasDmsHomeFile ".config/niri/dms/");
+    assert hm.programs.niri.settings.input.keyboard.xkb.layout == "cn";
+    assert binds."Mod+T".action.spawn == [ "xdg-terminal-exec" ];
+    assert binds."Mod+Space".action.spawn == [ "dms" "ipc" "call" "spotlight" "toggle" ];
+    assert binds."Mod+Alt+L".action.spawn == [ "dms" "ipc" "call" "lock" "lock" ];
+    assert binds."Mod+Q".action ? close-window && !binds."Mod+Q".repeat;
+    assert binds."Mod+Alt+G".action.spawn == [ "${hm.home.homeDirectory}/.local/bin/region-record" ];
+    assert binds."Mod+Shift+X".action ? spawn-sh;
+    assert binds.XF86AudioMute.allow-when-locked;
+    assert lib.all (n: binds."Mod+${toString n}".action ? focus-workspace
+      && binds."Mod+Shift+${toString n}".action ? move-column-to-workspace) (lib.range 1 9);
     assert builtins.length hm.programs.niri.settings.spawn-at-startup == 1;
     assert
       lib.hasInfix "/bin/xrdb -merge" (
@@ -127,29 +145,46 @@ in
     ) (c.assertions ++ hm.assertions);
     true;
 
-  theme-seed =
-    assert hm.programs.dank-material-shell.settings == { };
+  qt6ct-writable =
+    assert hm.qt.qt6ctSettings == null;
+    assert !(hasDmsHomeFile ".config/qt6ct/qt6ct.conf");
+    assert hm.home.activation.restoreWritableQt6ct.after == [ "linkGeneration" ];
+    assert !(hm.home.activation ? saveWritableQt6ct);
+    true;
+
+  settings-file =
+    assert settings == declaredSettings;
+    assert settingsFile.target == ".config/dms/settings.json";
+    assert lib.hasPrefix "${builtins.storeDir}/" (toString settingsFile.source);
+    assert !settingsFile.force && !hm.home.overwriteBackup;
+    assert !(hasDmsHomeFile ".config/dms/config.d/");
+    assert !(lib.hasInfix "/dms/config.d/" seedScript);
+    assert lib.any (package: lib.getName package == "matugen") hm.home.packages;
+    assert settings.currentThemeCategory == "dynamic";
+    assert settings.currentThemeName == "dynamic";
+    assert settings.generateThemeAtStartup;
+    assert settings.runDmsMatugenTemplates;
+    assert settings.syncModeWithPortal == false;
+    assert settings.fontFamily == "Sarasa UI SC";
+    assert settings.monoFontFamily == "Maple Mono NF CN";
+    assert settings.displayFontFamily == "Sarasa UI SC";
+    assert settings.iconThemeDark == "Tela-dark";
+    assert settings.iconThemeLight == "Tela-light";
+    assert settings.iconThemePerMode;
+    true;
+
+  session-seed =
     assert hm.programs.dank-material-shell.session == { };
-    assert !(hasDmsHomeFile ".config/dms/");
     assert !(hasDmsHomeFile ".local/state/dms/");
     assert builtins.hasAttr ".local/share/wallpapers/wallpaper-dark.png" hm.home.file;
-    assert lib.any (package: lib.getName package == "matugen") hm.home.packages;
-    assert lib.hasInfix "/.config/dms/config.d/00-nixos.json" seedScript;
-    assert lib.hasInfix "/.local/state/dms/session.json" seedScript;
-    assert lib.hasInfix ''if [ ! -e "$dms_settings_seed" ]'' seedScript;
-    assert lib.hasInfix ''if [ ! -e "$dms_session_seed" ]'' seedScript;
-    assert lib.hasInfix "install -D -m 0644" seedScript;
-    assert settingsSeed.currentThemeCategory == "dynamic";
-    assert settingsSeed.currentThemeName == "dynamic";
-    assert settingsSeed.generateThemeAtStartup;
-    assert settingsSeed.runDmsMatugenTemplates;
-    assert settingsSeed.syncModeWithPortal == false;
-    assert settingsSeed.fontFamily == "Sarasa UI SC";
-    assert settingsSeed.monoFontFamily == "Maple Mono NF CN";
-    assert settingsSeed.displayFontFamily == "Sarasa UI SC";
-    assert settingsSeed.iconThemeDark == "Tela-dark";
-    assert settingsSeed.iconThemeLight == "Tela-light";
-    assert settingsSeed.iconThemePerMode;
+    assert builtins.hasAttr ".local/share/wallpapers/wallpaper-light.png" hm.home.file;
+    assert lib.hasInfix "${hm.xdg.stateHome}/dms/session.json" seedScript;
+    assert lib.hasInfix ''[ ! -e "$dms_session_seed" ]'' seedScript;
+    assert lib.hasInfix ''[ ! -L "$dms_session_seed" ]'' seedScript;
+    assert lib.hasInfix "install -D -m 0600" seedScript;
+    assert !(lib.hasInfix "fill-solar-location.py" seedScript);
+    assert lib.hasInfix "fill-solar-location.py" (seedWith 25.0 115.0);
+    assert !(lib.hasInfix "fill-solar-location.py" (seedWith 0.0 115.0));
     assert sessionSeed.isLightMode == false;
     assert sessionSeed.perModeWallpaper;
     assert sessionSeed.wallpaperPath == "@HOME@/.local/share/wallpapers/wallpaper-dark.png";

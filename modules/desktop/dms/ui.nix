@@ -3,12 +3,12 @@
 # Home-manager module, has been imported in DMS.
 
 {
+  imports = [ ../qt6ct-handoff.nix ];
+
   home.packages = with pkgs; [
     # GTK theme (DMS dynamic theme dependencies)
     adw-gtk3
   ];
-
-  home.overwriteBackup = true;
 
   # DMS updates adw-gtk3's stylesheets in place when applying its Matugen
   # palette. A package installed through Home Manager is immutable in the Nix

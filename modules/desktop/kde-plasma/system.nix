@@ -23,12 +23,12 @@ in
   provide.my.desktopImplementationLoaded = true;
   provide.my.compositorCandidates = [ "kwin" ];
   provide.my.loginManagerCandidates = [ "plasma-login-manager" ];
-  my.compositor = lib.mkDefault "kwin";
+  my.defaultCompositor = lib.mkDefault "kwin";
   my.loginManager = lib.mkDefault "plasma-login-manager";
 
   # This module asserts that it is the desktop declared by my.desktopLayer. The two
-  # sides come from independent sources: my.desktopLayer is the let binding written
-  # by hand at the top of hosts/<host>/default.nix, desktopName is this file's
+  # sides come from independent sources: my.desktopLayer is selected for the
+  # current boot target, desktopName is this file's
   # own directory name. The half-wrong case (declared A, loaded B) is therefore
   # caught at evaluation time (this did happen on kde-plasma).
   assertions = [
@@ -39,7 +39,7 @@ in
         但实际加载的桌面实现是 "${desktopName}"。
 
         当前加载的是 modules/desktop/${desktopName}/system.nix。
-        请检查主机的 `desktop` let 绑定与桌面实现映射，以及是否存在额外导入。
+        请检查主机的 `my.desktop` 声明、桌面特化与实现映射，以及是否存在额外导入。
       '';
     }
   ];

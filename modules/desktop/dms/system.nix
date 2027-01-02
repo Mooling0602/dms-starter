@@ -26,7 +26,7 @@ in
   provide.my.desktopImplementationLoaded = true;
   provide.my.compositorCandidates = [ "niri" ];
   provide.my.loginManagerCandidates = [ "dux-greeter" ];
-  my.compositor = lib.mkDefault "niri";
+  my.defaultCompositor = lib.mkDefault "niri";
   my.loginManager = lib.mkDefault "dux-greeter";
 
   # This module asserts that it is the desktop declared by my.desktopLayer. Placing
@@ -42,7 +42,7 @@ in
         但实际加载的桌面实现是 "${desktopName}"。
 
         当前加载的是 modules/desktop/${desktopName}/system.nix。
-        请检查主机的 `desktop` let 绑定与桌面实现映射，以及是否存在额外导入。
+        请检查主机的 `my.desktop` 声明、桌面特化与实现映射，以及是否存在额外导入。
       '';
     }
   ];

@@ -1,15 +1,7 @@
 { config, hostname, lib, ... }:
 
 let
-  # Desktop implementation to load, with an optional host extension.
-  # Must be a let binding: imports evaluate before config, so referring to
-  # config.my.desktopLayer here would recurse infinitely.
-  desktop = "noctalia";
-  # desktop = "dms";
-  # desktop = "kde-plasma";
   noDisplay = false;
-  desktopModules = import ../../modules/desktop/implementations.nix;
-  hostDesktop = ./desktop/${desktop}/default.nix;
   optionalImports = import ../../utils/optional_import.nix;
 in
 
@@ -19,7 +11,6 @@ in
   # declared here so other devices never conflict with this one.
   my.username = "mooling";
   my.hostname = hostname;
-  my.desktopLayer = lib.mkIf (!noDisplay) desktop;
   my.noDisplay = noDisplay;
   my.locale = "zh_CN.UTF-8";
   # Default scale for displays that do not set a per-monitor scale.
@@ -66,11 +57,13 @@ in
       [
         ./mihomo-bypass.nix
         ../../modules/system/polkit.nix
-        desktopModules.${desktop}
+        (import ../../modules/desktop/selection.nix {
+          my.desktop = "noctalia";
+          my.multipleDesktops = false;
+        })
       ]
       ++ optionalImports [ ../../apps/clash-nyanpasu/default.nix ]
-    )
-    ++ lib.optionals (!noDisplay && builtins.pathExists hostDesktop) [ hostDesktop ];
+    );
 
   networking.hostName = config.my.hostname;
 

@@ -37,29 +37,29 @@ nix eval --no-update-lock-file '.?dir=platforms/aarch64-linux#nixosConfiguration
 { config, hostname, lib, ... }:
 
 let
-  desktop = "noctalia";
   noDisplay = false;
-  desktopModules = import ../../modules/desktop/implementations.nix;
-  hostDesktop = ./desktop/${desktop}/default.nix;
 in
 {
   my.username = "user";
   my.hostname = hostname;
   my.locale = "en_US.UTF-8";
   my.noDisplay = noDisplay;
-  my.desktopLayer = lib.mkIf (!noDisplay) desktop;
   my.displayScale = 1.0;
 
   imports = [
     /* 系统、Home 与主机模块 */
-  ] ++ lib.optionals (!noDisplay) [ desktopModules.${desktop} ]
-    ++ lib.optionals (!noDisplay && builtins.pathExists hostDesktop) [ hostDesktop ];
+  ] ++ lib.optionals (!noDisplay) [
+    (import ../../modules/desktop/selection.nix {
+      my.desktop = "noctalia";
+      my.multipleDesktops = false;
+    })
+  ];
 
   networking.hostName = config.my.hostname;
 }
 ```
 
-`imports` 的求值早于 `config`，因此模块路径使用静态 `let` 绑定。桌面实现在 `modules/desktop/implementations.nix` 注册；主机桌面扩展仅在其 `default.nix` 存在时加载。无显示模式下两者均不加载。层边界和选项规则见 [ARCHITECTURE.zh.md](ARCHITECTURE.zh.md)。
+`imports` 的求值早于 `config`。在传给[桌面选择器](modules/desktop/selection.nix)的声明中设置 `my.desktop`，不要在后续模块中覆盖。选择器导入已注册的实现以及存在的主机扩展。无显示模式下两者均不加载。层边界和选项规则见 [ARCHITECTURE.zh.md](ARCHITECTURE.zh.md)。
 
 ## 输入与目录结构
 
@@ -94,18 +94,33 @@ nix run '.?dir=platforms/aarch64-linux#write-flake'
 
 桌面专属的 Home Manager 模块由当前桌面层通过 `home-manager.sharedModules` 挂载。桌面无关的模块放在 Home 层。这样可以避免切换桌面后残留其他桌面的服务和激活步骤。
 
+`my.multipleDesktops` 默认为 `true`。`my.enabledDesktopLists` 至少列出两个不重复的桌面名，并包含 `my.desktop`。调整列表顺序不会改变基础桌面。显式设置 `my.multipleDesktops = false` 后，忽略列表，只构建 `my.desktop`。此开关不改变 `my.compositors` 和登录时的会话选择。
+
+[笔记本配置](hosts/mooling-laptop/desktop/default.nix)默认构建[四个启动项](hosts/mooling-laptop/desktop/README.zh.md)，单桌面模式保留两个显卡选项。VMware 和平板显式选择单桌面，每个世代只有一个 NixOS 启动目标。
+
 ### Noctalia
 
 `modules/desktop/noctalia/` 支持：
 
-- `my.compositor`：`umbriel`（默认）或 `niri`。
+- `my.defaultCompositor`：`umbriel`（默认）或 `niri`，保留 `my.compositor` 作为别名。
+- `my.compositors`：可登录的会话列表，通常只有默认会话。笔记本在两种显卡下都启用 `[ "umbriel" "niri" ]`。在 Noctalia Greeter 中按 F3 选会话，无需重新构建或切换显卡。
 - `my.loginManager`：`noctalia-greeter`（默认）或 `dux-greeter`。
 
-使用 Noctalia 的主机设置 `desktop = "noctalia"`，并把硬件相关覆盖放在 `hosts/<host>/desktop/noctalia/`。同时声明两个 `my.solarLocation` 坐标后，主题会按日出日落切换；未声明时默认深色。Noctalia 运行时设置可以覆盖声明的默认值。
+Noctalia 的硬件相关覆盖放在 `hosts/<host>/desktop/noctalia/`。同时声明两个 `my.solarLocation` 坐标后，主题会按日出日落切换；未声明时默认深色。Noctalia 运行时设置可以覆盖声明的默认值。
 
 ### DankMaterialShell 加 Niri
 
-Home Manager 声明 DMS 的 Niri 入口配置 `~/.config/niri/config.kdl` 和生成的 `hm.kdl`。DMS 生成并维护其中包含的 `~/.config/niri/dms/*.kdl` 片段。DMS 的初始主题、字体、图标和壁纸状态以可写文件形式写入 `~/.config/dms/config.d/` 和 `~/.local/state/dms/`，之后可在设置窗口中修改。DMS 以 systemd 用户服务运行。
+Home Manager 生成 `~/.config/niri/config.kdl` 入口和 `hm.kdl` 基础配置，后者包含笔记本所选的渲染设备。Niri 直接使用标准配置路径。DMS 以 systemd 用户服务运行，在 Niri 目录中只管理可选的 `~/.config/niri/dms/*.kdl` 片段。
+
+即使 `dms/binds.kdl` 为空，`modules/desktop/dms/compositor/niri/binds.nix` 声明的默认快捷键仍然可用。`Mod+Space` 打开启动器，`Mod+T` 打开默认终端，`Mod+D` 进入概览，`Mod+Alt+L` 锁屏，`Mod+Shift+Slash` 显示快捷键。`Mod+Shift+Space` 紧急释放输入捕获。启用录屏模块后，`Mod+Shift+X` 用于选区截图并标注，`Mod+Alt+G` 用于开始或停止选区录屏。
+
+Home Manager 根据 `modules/desktop/dms/theme-defaults/settings.json` 和主机设置生成只读的 `~/.config/dms/settings.json`。要保留图形界面中的修改，请在 DMS 运行时查看 `dms ipc call settings dump` 的输出，将需要的设置项写入仓库。壁纸和深浅模式单独保存在 `~/.local/state/dms/session.json` 中，仅在该文件不存在时初始化。
+
+当 `my.solarLocation` 的两个坐标均有效且非零时，新的 DMS 会话按日出日落切换深浅主题，不使用 IP 定位。对于已有会话，只有已启用按位置切换、未使用 IP 定位且两个坐标均缺失时，激活过程才会补入主机位置。后续调整仍由 DMS 保存，包括手动位置和定时计划。
+
+已有安装首次激活前，请备份旧设置并检查 `~/.config/dms/config.d/*.json`。保留个性化修改后，将旧的 `00-nixos.json` 移出 `config.d`。DMS 在主设置之后加载这些文件，即使旧副本没有改动，也可能覆盖今后的更新。会话文件保留在原位。
+
+两个桌面都使用 `~/.config/qt6ct/qt6ct.conf`。Noctalia 在链接声明式配置前，将可写文件另存为 `qt6ct.conf.writable`。切回 DMS 时，Home Manager 先移除链接，再还原可写文件。仅当两个路径均不存在时，才创建指向 `DankMatugen.colors` 的可写配置。此过程不使用已有的 `.backup` 文件。往返切换时，两个桌面都应使用包含这项改动的新代次。
 
 ## 从 Clash Verge 切换到 Clash Nyanpasu
 
@@ -153,7 +168,7 @@ du -sh /nix/store
 
 ## 配置边界
 
-- DMS 的 Niri 入口配置由 Home Manager 声明，DMS 维护的配置片段和初始设置保持可写。
+- Home Manager 管理 DMS 主设置和 Niri 入口配置，DMS 管理会话状态和可写的 Niri 片段。
 - Noctalia 的 Niri 主配置是声明式的，另留可写的 `custom.kdl` 覆盖文件。
 - `user_profiles/<username>/desktop-config/` 下的 DMS/Niri 快照用于备份和审查。重构已移除自动恢复。
 - NvChad Lua 配置来自 `github:Mooling0602/NvCfg`，本仓库只保留包装和运行时依赖。

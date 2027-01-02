@@ -73,8 +73,12 @@
 | `config.my.noDisplay` | 定义机器是否需要图形化（照顾服务器场景） | bool，默认 `false` |
 | `config.my.displayScale` | 绑定未显式指定 `scale` 时使用的默认缩放 | float，默认 `1.0` |
 | `config.my.displayProtocol` | 定义图形化显示协议策略 | enum：`auto`、`wayland`、`x11`，默认 `auto` |
-| `config.my.desktopLayer` | 定义图形化桌面层 | string，无默认，有图形时必填 |
-| `config.my.compositor` | 定义图形化合成器（合成器抽象层是桌面层的子层） | string，缺省时用桌面层默认值 |
+| `config.my.desktop` | 主机基础桌面，关闭多桌面时的唯一桌面 | string，桌面选择器必填 |
+| `config.my.multipleDesktops` | 是否按启用列表构建多个桌面 | bool，默认 `true` |
+| `config.my.enabledDesktopLists` | 包含基础桌面的已注册桌面模块名 | 字符串列表，默认 `[]`，单桌面模式忽略 |
+| `config.my.desktopLayer` | 本启动目标实际使用的桌面层 | string，有图形时必填 |
+| `config.my.defaultCompositor` | 登录时默认的合成器，保留 `my.compositor` 作为别名 | string，可为 null，缺省时用桌面层默认值 |
+| `config.my.compositors` | 当前桌面配置的合成器会话 | 不重复的字符串列表，缺省时只含默认合成器 |
 | `config.my.loginManager` | 定义图形化登录管理器（登录管理器抽象层是桌面层的子层） | string，缺省时用桌面层默认值 |
 | `config.my.fileManager.useCustom` | 交由其他模块选择默认文件管理器 | bool，默认 `false` |
 | `config.my.wine.enableFishOverrides` | 安装 Wine 环境变量的系统级 Fish 覆盖 | bool，默认 `false` |
@@ -88,7 +92,7 @@
 | `provide.my.compositorCandidates` | 所选桌面层提供的合成器集合 | string 列表，默认 `[ ]` |
 | `provide.my.bootProfiles` | 按优先级排列的桌面标识、标题与显卡选择，映射至直接特化或基础系统 | 子模块列表，默认 `[ ]` 使用原生菜单 |
 | `provide.my.loginManagerCandidates` | 所选桌面层提供的登录管理器集合 | string 列表，默认 `[ ]` |
-| `provide.my.compositorDisplayProtocol` | 所选合成器声明的协议 | string 或 null，默认 null |
+| `provide.my.compositorDisplayProtocol` | 启用的合成器共同声明的协议 | string 或 null，默认 null |
 | `provide.my.loginManagerDisplayProtocol` | 所选登录管理器声明的协议 | string 或 null，默认 null |
 | `provide.my.desktopImplementationLoaded` | 桌面实现已导入的标志 | bool，默认 false |
 | `provide.my.x11Monitor` | 有效缩放用于设置会话级 X11 `Xft.dpi` 的逻辑显示器 | 非空 string 或 null，默认 null |
@@ -111,8 +115,8 @@
 
 ### 图形化与显示协议
 
-- `my.noDisplay = true` 表示服务器环境：跳过全部图形化相关配置，`my.desktopLayer`、`my.displayProtocol`、两个子层的协议声明、`my.compositor`、`my.loginManager`、`my.displayScale`、`provide.my.x11Monitor`、`provide.my.displayBindings` 都不参与求值，也不作为必填项。
-- `my.noDisplay = false` 时 `my.desktopLayer` 必填，所选合成器和登录管理器必须各自声明一个非 `auto` 的协议。
+- `my.noDisplay = true` 表示服务器环境：跳过全部图形化相关配置，`my.desktopLayer`、`my.displayProtocol`、两个子层的协议声明、`my.defaultCompositor`、`my.compositors`、`my.loginManager`、`my.displayScale`、`provide.my.x11Monitor`、`provide.my.displayBindings` 都不参与求值，也不作为必填项。
+- `my.noDisplay = false` 时 `my.desktopLayer` 必填，启用的合成器须共同声明同一个非 `auto` 协议，登录管理器单独声明自己的协议。
 - `my.displayProtocol = "auto"` 是默认值，允许两个子层使用不同协议。子层声明 `wayland` 或 `x11` 以外的值时发出 `Unknown display protocol, use on your own risk.` 警告，但不因此阻止求值；此时主机必须使用 `auto`。子层声明 `auto` 则报错：`'auto' can be only declared in config.my.displayProtocol.`
 - 主机指定 `wayland` 或 `x11` 时，两个子层必须都声明对应协议。合成器不匹配时报错 `Host require <protocol> display protocol.`；登录管理器不匹配时报错 `Set config.my.displayProtocol to 'auto' to allow different display protocol with Compositor Layer.`。
 - 所选桌面层发布 `provide.my.compositorCandidates` 与 `provide.my.loginManagerCandidates`，定义层拒绝不在对应集合内的所选值。所选项仍必须指向已导入且由条件配置启用的子层。
@@ -128,9 +132,11 @@
 
 ### 桌面层与两个子层
 
-- 主机的静态 `desktop` 绑定从 `modules/desktop/implementations.nix` 选择必需的桌面实现，并设置 `my.desktopLayer`。可选的主机专属扩展放在 `hosts/<host>/desktop/<name>/default.nix`，实现不依赖该扩展存在。无显示主机两者均不导入。
+- 每个图形启动目标从 `modules/desktop/implementations.nix` 选择且仅选择一个实现，并设置 `my.desktopLayer`。可选主机扩展放在 `hosts/<host>/desktop/<name>/default.nix`。无显示主机两者均不导入。
+- 主机将 `my.desktop` 静态传给 `modules/desktop/selection.nix`。选择器按此声明导入基础桌面，所有启动目标中的 `config.my.desktop` 都保留该值。多桌面模式要求 `my.enabledDesktopLists` 包含基础桌面及至少一个其他桌面，不得重复。生成的引导配置以基础桌面为首，其余桌面按列表顺序排列。
+- 仅显式设置 `my.multipleDesktops = false` 才回退到基础桌面。显卡选项由主机决定，没有显卡选择器时单桌面不生成特化。两种模式均不改变 `my.compositors`。切换桌面的直接特化先按路径禁用继承的桌面实现和扩展，再导入对应的新模块。子配置不再发布菜单。
 - 桌面层内部提供两个子层目录：`compositor/` 与 `login-manager/`。两者是桌面层的子层，不能作为顶层独立层，也不能跨桌面层复用。
-- 子层选择沿用静态导入加条件配置：桌面层在 `imports` 里导入全部子层实现，用 `mkIf` 按 `my.compositor` 或 `my.loginManager` 决定哪一份生效。`imports` 求值早于 `config`，不能读取 `my.*`。
+- 子层选择沿用静态导入加条件配置：桌面层在 `imports` 里导入全部子层实现，用 `mkIf` 启用 `my.compositors` 中的各个合成器和 `my.loginManager` 指定的登录管理器。`imports` 求值早于 `config`，不能读取 `my.*`。
 
 ### 昼夜位置
 
@@ -191,7 +197,7 @@
 - 模块路径：`modules/desktop/`。
 - 职责：定义最终面向用户的图形化桌面环境效果和体验。该层提供的两个子层各自声明所使用的显示协议。
 - 交叉引用：该层可提供的声明：System Layer（系统层）、Home Layer；该层需要提供的子层：LoginManager Layer（登录管理器层）、Compositor Layer（显示合成器层）。
-- 实现约束：桌面专属的 Home Manager 配置通过 `home-manager.sharedModules` 挂载；实现入口断言 `my.desktopLayer == baseNameOf ./`；`definition/default.nix` 用 `provide.my.desktopImplementationLoaded` 兜底断言至少加载一个桌面实现；切换桌面时修改主机顶部的 `let` 绑定，选择已注册的实现和存在时的主机扩展。桌面专属输入放在 `modules/desktop/<name>/input.nix`，在输入清单中显式列出。
+- 实现约束：桌面专属的 Home Manager 配置通过 `home-manager.sharedModules` 挂载；实现入口断言 `my.desktopLayer == baseNameOf ./.`；`definition/default.nix` 用 `provide.my.desktopImplementationLoaded` 兜底断言至少加载一个桌面实现；启动目标不得继承其他桌面的 Home Manager 模块。桌面专属输入放在 `modules/desktop/<name>/input.nix`，在输入清单中显式列出。
 
 ### 登录管理器层 LoginManager Layer / config.my.loginManager
 
@@ -200,12 +206,12 @@
 - 交叉引用：是桌面层的子层；该层可提供的声明：System Layer（系统层，提供必要的导出，因为登录管理器需要以系统级权限运行）。
 - 实现约束：实现按 `my.loginManager` 条件启用，并声明 `provide.my.loginManagerDisplayProtocol`；默认值与候选集合由所属桌面层给出；子系统逃生通道等运行约束随层内实现记录。
 
-### 显示合成器层 Compositor Layer / config.my.compositor
+### 显示合成器层 Compositor Layer / config.my.compositors
 
 - 模块路径：`modules/desktop/<config.my.desktopLayer>/compositor`。
 - 职责：提供显示合成器定义、配置和功能。
 - 交叉引用：是桌面层的子层；该层可提供的声明：System Layer（系统层）、Home Layer。
-- 实现约束：每个合成器一个目录，`system.nix` 装系统级配置，`home.nix` 经 `home-manager.sharedModules` 装 Home 级配置；协议与门户差异随合成器走，选中时声明 `provide.my.compositorDisplayProtocol`；实现按 `my.compositor` 条件启用。
+- 实现约束：每个合成器一个目录，`system.nix` 装系统级配置，`home.nix` 经 `home-manager.sharedModules` 装 Home 级配置。各启用的合成器声明 `provide.my.compositorDisplayProtocol`，并使用各自的标准配置路径。会话专属门户路由跟随实际登录的合成器，不跟随 `my.defaultCompositor`。
 
 ### 可选功能层（简称可选层） Optional Layer
 
@@ -263,7 +269,7 @@
 3. `my.userlist` 为空时归一化为 `[ my.username ]`；用户组固定为 `users`。
 4. `my.noDisplay = false` 时 `my.desktopLayer` 必须有值，且对应桌面实现必须被导入。
 5. `my.noDisplay = false` 时，两个子层均须声明非 `auto` 的协议；主机协议非 `auto` 时两者必须匹配主机，未知协议仅在 `auto` 下允许并发出警告。
-6. `my.noDisplay = false` 时，若设置了 `my.compositor` 或 `my.loginManager`，取值必须属于该桌面层提供的子层集合。
+6. `my.noDisplay = false` 时，`my.compositors` 必须包含默认合成器，不能重复，且所有成员都属于该桌面的候选集合。`my.loginManager` 也必须在对应的候选集合内。
 7. `my.noDisplay = true` 时跳过全部图形化配置，相关选项不参与求值，也不作为必填项。
 8. `my.timeZone` 按「显式值、`zh_CN` 推导、系统默认值」的顺序求值。
 9. `my.solarLocation` 可省略，纬度与经度必须同时存在或同时缺省；依赖位置的模块必须提供无坐标回退。
@@ -285,7 +291,7 @@
 |---|---|---|
 | `my.hostname` | `my.hostname` | 保留 |
 | `my.username` | `my.username` | 保留 |
-| `my.desktop` | `my.desktopLayer` | 重命名，同步断言、机器层文件与文档 |
+| `my.desktop` | `my.desktop` 与 `my.desktopLayer` | 分别表示主机基础桌面和当前启动目标的桌面，不是别名 |
 | `my.noctalia.compositor` | `my.compositor` | 上收为通用选项，候选集合留在 Noctalia 层 |
 | `my.noctalia.loginManager` | `my.loginManager` | 同上 |
 | `my.displayScale` | `my.displayScale` | 保留，作为绑定未显式指定缩放时的回退值 |

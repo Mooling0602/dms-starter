@@ -2,10 +2,10 @@
 
 {
   my = {
-    compositor = "niri";
+    defaultCompositor = "niri";
     loginManager = "dux-greeter";
   };
 
   home-manager.sharedModules = lib.optionals
-    (config.my.compositor == "niri") [ ./niri-host.nix ];
+    (builtins.elem "niri" config.my.compositors) [ ./niri-host.nix ];
 }

@@ -62,18 +62,17 @@
 
 ### 笔记本的 Niri 开发版：验证 NVIDIA 渲染时的背景模糊
 
-- **位置：** `hosts/mooling-laptop/desktop/noctalia/niri/package.nix`；仅该桌面会话将 nixpkgs 的 Niri 26.04 源码替换为上游 Niri 2026-10-31 的固定提交，构建仍使用锁定 nixpkgs。主机的 `niri/host.kdl` 根据所选的合成器 GPU 选择渲染设备。
-- **原因：** 内屏由 Intel 驱动而 Niri 在 NVIDIA 上渲染时，26.04 的非 xray 模糊不可见。上游 [niri#4378](https://github.com/niri-wm/niri/issues/4378) 描述了相同拓扑，并在更新 Smithay 后关闭；这份开发版是验证候选，并非本机已确认修复。NVIDIA 同时运行 Niri、OBS 和 NVENC 时，1440p60 的短录帧率正常。
+- **位置：** `hosts/mooling-laptop/desktop/noctalia/niri/package.nix`。只要笔记本 Noctalia 会话列表中有 Niri，即使默认是 Umbriel，也会将 Nixpkgs 的 Niri 26.04 源码替换为上游 2026-10-31 的固定提交。DMS 仍用未修改的 Nixpkgs 版 Niri。Noctalia 主机的 `niri/host.kdl` 根据所选的合成器 GPU 选择渲染设备。
+- **原因：** 内屏由 Intel 驱动而 Niri 在 NVIDIA 上渲染时，26.04 的非 xray 模糊不可见。上游 [niri#4378](https://github.com/niri-wm/niri/issues/4378) 描述了相同拓扑，并在更新 Smithay 后关闭。第 92 代中用户确认开发版模糊可见，渲染日志确认使用 NVIDIA。此次验证仅覆盖 Noctalia，不代表 DMS 的软件包。NVIDIA 同时运行 Niri、OBS 和 NVENC 时，1440p60 的短录帧率正常。
+- **注销观察：** 第 92 代中，Umbriel 在 NVIDIA 模式下两次退出时崩溃于 `wlr_texture_destroy`，在 Intel 模式下正常退出。仅 NVIDIA 启用了 CPU Copy，但尚不能据此认定因果关系。Niri 注销时 GNOME 门户失去 Wayland 连接后以状态 1 退出，输入门户记录管道断开。两者均未阻止再次登录。升级后用 `journalctl --user -b -u umbriel -u niri -u xdg-desktop-portal-gnome -u niri-input-portal` 复查，不屏蔽失败记录。
 - **取舍：** 需要本地编译未发布的 Niri，可能引入其他回归；验证前保留旧系统 generation。客户端可以正常登录后，再核对模糊、OBS 录屏、屏幕共享及日常会话。
 - **移除条件：** 锁定 nixpkgs 的正式 Niri 已包含相关 Smithay 修复，并在本机同时验证模糊和录屏正常时，删除包覆盖及导入。若开发版仍不正常或引发回归，可先启动普通的 Intel 渲染启动项或旧世代，再排查问题。
-- **复查命令：** 从 `nvidia-compositor` 特化启动。`systemctl --user status niri` 中运行路径应含 `26.04-unstable-2026-10-31`；上游源码内的版本字符串仍为 `26.04`，所以 `niri --version` 不能区分这两个构建。用 `journalctl --user -u niri -b | grep 'using as the render node'` 确认 NVIDIA，用 `niri validate -c ~/.config/niri/config.kdl` 检查配置；运行 `nvidia-offload obs`，用屏幕采集与 NVENC 实测 1440p60，查看渲染及编码丢帧并确认画面。上游状态见 [niri#4378](https://github.com/niri-wm/niri/issues/4378) 和 [niri#4395](https://github.com/niri-wm/niri/pull/4395)。
+- **复查命令：** 从 `noctalia-nvidia` 特化启动。`systemctl --user status niri` 中运行路径应含 `26.04-unstable-2026-10-31`；上游源码内的版本字符串仍为 `26.04`，所以 `niri --version` 不能区分这两个构建。用 `journalctl --user -u niri -b | grep 'using as the render node'` 确认 NVIDIA，用 `niri validate -c ~/.config/niri/config.kdl` 检查配置；运行 `nvidia-offload obs`，用屏幕采集与 NVENC 实测 1440p60，查看渲染及编码丢帧并确认画面。上游状态见 [niri#4378](https://github.com/niri-wm/niri/issues/4378) 和 [niri#4395](https://github.com/niri-wm/niri/pull/4395)。
 
-### 笔记本 DMS Niri GPU 配置包装
+### 已移除：笔记本 DMS Niri GPU 配置包装
 
-- **位置：** `hosts/mooling-laptop/desktop/dms/default.nix` 覆盖 Niri 用户服务的启动命令。包装配置先包含 Home Manager 生成的 `~/.config/niri/config.kdl`，再包含 store 中生成的 GPU 配置片段，不替换生成的配置，也不导出 `NIRI_CONFIG`。
-- **原因：** Niri 的[渲染设备设置](https://niri-wm.github.io/niri/Configuration:-Debug-Options.html)位于配置文件，而 DMS 维护可修改的 `dms/*.kdl` 片段。[Niri include](https://niri-wm.github.io/niri/Configuration:-Include.html) 按顺序合并，因此最后的片段可在不改写生成配置的情况下选择设备。用户配置缺失时，包装配置回退到 `/etc/niri/config.kdl` 或包内默认配置；生成的包装文件是临时文件，不会把回退配置复制到用户配置目录。
-- **限制与移除条件：** 只有 systemd Niri 服务使用此包装，直接运行 Niri 不受影响。登录时如果用户配置不存在，即使之后创建了该配置，也要下次登录才会从回退配置切换过去。DMS 提供受支持且不破坏原配置的主机 GPU 覆盖方式，或本机不再需要开机选择时，可移除此包装。此包装及两种 GPU 模式均需实机登录验证。
-- **复查方法：** 分别从两个启动项进入后，检查 `systemctl --user status niri`、`journalctl --user -u niri -b | grep 'using as the render node'` 和 `niri validate -c "$XDG_RUNTIME_DIR/laptop-dms-niri-config.kdl"`。确认 DMS 仍能重写自己的 `dms/*.kdl` 片段并保存设置，再用 `nvidia-offload` 运行游戏并检查 `nvidia-smi`。保留旧启动世代，以便会话失败时回退。
+- **替代方案：** `hosts/mooling-laptop/desktop/dms/default.nix` 通过 `programs.niri.settings.debug.render-drm-device` 声明 Niri 的[渲染设备](https://niri-wm.github.io/niri/Configuration:-Debug-Options.html)。主机已为每个启动变体提供 `laptopCompositorRenderDevice`。Home Manager 将设备写入 `hm.kdl`，Niri 使用标准入口，无需临时文件或服务覆盖。`dms/*.kdl` 继续由 DMS 管理。
+- **复查方法：** 运行 `nix build --offline --no-link --impure --file tests/dms-niri.nix`，验证两个变体在有无动态片段时的配置。分别登录后，检查 `niri validate -c ~/.config/niri/config.kdl` 和 `journalctl --user -u niri -b | grep 'using as the render node'`。配置语法检查不能确认实际使用的显卡。两个变体均通过实机登录验证前，保留已知可用的世代。
 
 ### DMS 生成 `input.kdl` 却未将其加入 Niri include
 
@@ -88,10 +87,10 @@
 
 - **位置：** `overlays/custom-packages.nix` 的 `nix-packages` 条目；`modules/desktop/dms/xdg-portals.nix` 与 `modules/desktop/noctalia/compositor/niri/xdg-portals.nix` 的 `xdg.portal.extraPortals`、`xdg.portal.config` 与 `systemd.user.services`（两个桌面层各留一份同内容配置，因为门户跟随桌面层加载）；`Mod+Shift+Space` 逃生键位于 `modules/desktop/noctalia/compositor/niri/niri-config.kdl` 与 `modules/desktop/dms/compositor/niri/home.nix` 的 `programs.niri.settings.binds`。包本体与本地补丁 `fix-eis-device-region.patch` 位于 `Mooling0602/nix-packages` 的 `pkgs/by-name/ni/niri-input-portal/`。
 - **影响：** niri 未实现 `org.freedesktop.impl.portal.InputCapture`，而 `xdg-desktop-portal-gnome` 只在 niri 提供 `org.gnome.Mutter.InputCapture` 时才发布该接口，因此 Deskflow、Synergy 3、Input Leap 等在 niri 下作为 server 共享键鼠时会以 `failed to initialize input capture session` 失败。nixpkgs 未收录该后端，故自行打包并跟踪上游 `main`（上游无 tag 与 release）。
-- **当前处理：** 包经 `nix-packages` 输入进入 `pkgs`；门户路由在 `common` 与 `niri` 两个 section 中把 `InputCapture` 与 `Clipboard` 指向 `niri-input`；`Clipboard` 必须一并路由，否则剪贴板门户会挂到未创建该会话的后端上，客户端随后陷入 create/destroy 死循环。D-Bus 激活单元在 Home Manager 中显式声明，以去掉上游的 `ConditionEnvironment=WAYLAND_DISPLAY`（条件不成立时 systemd 会静默跳过该单元，D-Bus 只报服务名不可激活）。niri 侧的 `Mod+Shift+Space allow-inhibiting=false` 绑定调用 `niri-input-portal --release`：捕获期间指针被锁、键盘被独占，而 niri 会先于客户端处理自己的绑定，因此这是唯一可靠的逃生出口；两个桌面层都在各自生成的 Niri 配置中声明该绑定，重新生成 DMS 文件不会移除它。
+- **当前处理：** `InputCapture` 与 `Clipboard` 必须一起指向 `niri-input`，否则客户端可能反复创建和销毁会话。DMS 在 `common` 和 `niri` 中声明，Noctalia 仅在 `niri` 中声明。Home Manager 的 D-Bus 单元去掉上游可能静默跳过激活的 `ConditionEnvironment=WAYLAND_DISPLAY`，Noctalia 改为检查 `XDG_CURRENT_DESKTOP=niri` 和 `Requisite=niri.service`。两个桌面都把 `Mod+Shift+Space allow-inhibiting=false` 绑定到 `niri-input-portal --release`，让合成器先于客户端处理按键以退出捕获。
 - **本地补丁：** `fix-eis-device-region.patch` 让后端下发 `ei_device.region`。上游从不下发，而这是 libei 客户端唯一能确定"本机屏幕"尺寸的信息：缺失时 Deskflow 保持 1×1 的屏幕模型，每次捕获激活的光标位置都被压到 `(0, 0)`，该点先满足上边缘判定，于是下边缘与右边缘成为死代码：客户端配在本机下方或右侧时指针切不过去，配在上方反而能用。补丁在 `ConnectToEIS` 时取一次输出布局并集，在创建每个 device 的回调里、`ei_device.done` 之前下发；顺序是硬要求，libei 只在构建 device 时读取 region，协议中没有 region 事件，晚发等同于没发。
 - **上游：** [Qingswe/niri-input-portal](https://github.com/Qingswe/niri-input-portal)；缺口跟踪：niri [#823](https://github.com/YaLTeR/niri/issues/823)（自 2024-11 起 open）、[#1966](https://github.com/YaLTeR/niri/pull/1966)（未合并）。region 必须在 `ei_device.done` 之前下发的旁证是 mutter 的 `483601844b4c72fc34b1818a59fef7879cdb5238`（"backends/eis-client: Do not add device before adding EIS regions"）。
-- **移除条件：** 分两层。补丁层：上游自行下发 `ei_device.region` 后即可删掉 `fix-eis-device-region.patch` 与 `package.nix` 中的 `patches` 一行，包本身继续保留。整包层：niri 自行实现 InputCapture 门户（#823 关闭，或 #1966 及后续工作合并），或该后端被 nixpkgs 收录；此时再移除 overlay 条目、`extraPortals` 中的包、两条门户路由与 systemd 单元。Umbriel 桌面层不需要这个后端：Umbriel 自带 `xdg-desktop-portal-umbriel` 并实现 InputCapture v2，该层既不路由 InputCapture/Clipboard，也没有 `Mod+Shift+Space` 逃生键。
+- **移除条件：** 上游自行下发 `ei_device.region` 后删除 `fix-eis-device-region.patch` 及其 `patches` 条目。Nixpkgs 收录可用后端后移除 overlay。Niri 原生支持 InputCapture 后再移除后端、成对的路由和服务。Umbriel 已将 InputCapture 路由到原生 v2 后端，并禁用 Clipboard。
 - **复查方法：** 重建并重启 `xdg-desktop-portal` 后读取门户能力值，接入后应为 `u 3`（keyboard | pointer），未接入时为 `u 0`：
 
   ```fish
@@ -337,7 +336,7 @@
 
 ### Niri 下 `xdg-desktop-portal` 的深浅色状态同步
 
-- **位置：** `modules/desktop/dms/xdg-portals.nix` 与 `modules/desktop/noctalia/compositor/niri/xdg-portals.nix` 的 `xdg.portal.config` 与 `xdg.dataFile`。
+- **位置：** `modules/desktop/dms/xdg-portals.nix`、`modules/desktop/noctalia/xdg-portals.nix`（通用首选项和 KDE 定义）以及 `modules/desktop/noctalia/compositor/niri/xdg-portals.nix`（GNOME 定义）。
 - **影响：** 桌面 shell 会通过 dconf 写入 `org.gnome.desktop.interface color-scheme`（DMS 自己写入，Noctalia 则由其 gtk3/gtk4 模板的 `apply.sh` 同步），但 `xdg-desktop-portal 1.22` 可同时加载 GTK、GNOME 和 KDE 的 `Settings` 后端，导致门户向 QQ、Telegram、Zen 等应用报告与桌面相反的深浅色状态。
 - **当前处理：** 在通用和 Niri 门户配置中将 `org.freedesktop.impl.portal.Settings` 固定为 GTK；同时从用户优先级的 GNOME/KDE portal 定义中去除该接口，仅保留 GTK 作为 Settings 提供方。原定义直接由当前 Nix 包读取，避免手工复制后随上游接口列表漂移。
 - **上游：** xdg-desktop-portal [#2033](https://github.com/flatpak/xdg-desktop-portal/issues/2033)，修复 PR [#2048](https://github.com/flatpak/xdg-desktop-portal/pull/2048)；相关 DMS/Niri 报告 [#2140](https://github.com/AvengeMedia/DankMaterialShell/issues/2140)。
@@ -389,7 +388,7 @@
 - **当前处理：** 不启用该内置模板，把它的载荷原样复制为本层的 `niri-palette.kdl`，声明为不带钩子的自定义模板并输出到默认的 `~/.config/niri/noctalia.kdl`。niri 的 focus-ring、窗口边框、tab-indicator 与 recent-windows 高亮由此跟随配色。
 - **界面里仍能重新打开它：** 内置模板的钩子会操作主配置与调色板，因此不要同时启用；运行时 `settings.toml` 可覆盖声明默认值。
 - **两个易踩的坑：** 其一，niri 的相对 include 按**传给 niri 的那条路径所在目录**解析，而 Home Manager 装的是指向 store 的软链，实测解析基准是软链所在目录（`~/.config/niri/`）而非 store 里的真实文件所在目录，所以 `output_path` 与该 include 名必须对齐；构建期用「两个文件都就位时不得出现 `optional include not found`」断言这一点，因为可选 include 缺失只警告、退出码仍为 0，改名后会无声退回默认配色（`#7fc8ff` / `#505050` / `#9b0000`）。其二，模板引擎会对**整份文件**做词法分析，注释里的 `{{...}}` 也会被当成表达式，解析失败时它干脆不写文件，会话里不留任何错误，只能在构建期渲染一次才能发现。
-- **切换桌面：** DMS 和 Noctalia 不再隔离默认 niri 目录。切换前须备份并检查 `config.kdl`、`host.kdl` 和配色文件，避免 DMS 的可写配置与 Home Manager 管理的符号链接发生冲突，或将一套配置误用于另一套桌面。
+- **切换桌面：** 两个桌面都由 Home Manager 管理 `config.kdl`。Noctalia 引用自己的主机、输出、配色和可选自定义文件，不加载 DMS 的可写片段。DMS 引用自己的 `hm.kdl` 和 `dms/` 文件。切换时不要删除用户覆盖或备份。
 - **上游：** Noctalia 5.6.0 的 [内置模板目录](https://github.com/noctalia-dev/noctalia/tree/main/assets/templates/niri)（`niri.kdl` / `apply.sh` / `undo.sh`）；niri 的 [Include 文档](https://yalter.github.io/niri/Configuration:-Include.html)（`optional=true`、相对路径基准、缺失时监视并在文件出现后重载）。
 - **移除条件：** 上游模板支持关闭主配置的 include 副作用，即可评估改回内置模板并删掉本层的载荷副本与自定义模板。
 - **复查方法：** `nix build .#nixosConfigurations.vmware.config.system.build.toplevel` 应能渲染载荷并通过 `niri validate`；会话内 `ls -l ~/.config/niri/noctalia.kdl` 应有该文件且 `grep active-color` 为当前强调色（由壁纸生成，深色 `m3-content` 下为 `#bcc2ff`）；`journalctl --user -u niri | grep "optional include not found"` 在首次渲染后应为空；`niri msg action load-config-file` 后窗口边框颜色应随之更新。注意没有查询主题的 IPC，颜色只能用截图比对默认值判断。
@@ -509,8 +508,8 @@
 - **补丁内容：** wlroots 0.20.2 的 `wlr_allocator_autocreate` 在开关打开时优先用渲染器的 DRM fd 分配输出缓冲；主 DRM backend 也初始化 mgpu renderer，并额外用 `WLR_RENDER_DRM_DEVICE` 建一个 NVIDIA readback renderer；CPU copy 模式下输出格式集合改用 readback renderer 的 render formats，`drm_surface_blit` 不再尝试让扫描 GPU 导入源缓冲，而是直接用 readback renderer 以 `DRM_FORMAT_ARGB8888` 读回，再用扫描 GPU 的 renderer 上传并 blit；`drm_connector_prepare` 在 CPU copy 模式下跳过扫描 GPU 的 modifier 检查。每个输出缓存 CPU 像素及上传纹理，在损伤信息可靠时只读回和上传损伤矩形，再将完整纹理绘制到轮换的目标缓冲。首次复制、损伤不可用、裁剪缩放、提交失败或重新配置后退回整帧；矩形超过 3 个或损伤面积达到 75% 时也退回整帧。光标仍整帧复制。
 - **代价：** 全屏更新时 2560x1440 每帧约 14.7 MB，60 Hz 约 0.9 GB/s 读加写，165 Hz 约 2.4 GB/s 读加 2.4 GB/s 写；局部更新可降低跨卡读回与上传，但最终目标缓冲仍整帧绘制。读回仍同步发生在合成器提交路径，wlroots GLES2 的读回包含 `glFinish`，可能增加延迟；ARGB8888 路径也会将高于 8 位的色深降到 8 位。这次优化已在实际设备上使用，面积阈值仍只是启发式；若高刷新率或重负载下仍卡顿，优先降到 60 Hz 或减少模糊，异步 PBO 则需要另行设计同步与帧延迟。
 - **同步边界：** 输出状态提供显式 wait timeline 时先等待该同步点；未提供时依赖 DMA-BUF 隐式同步。读回 context 的 `glFinish` 不能代替对另一个 context 的生产者同步，不能据此保证所有驱动组合正确，需在实际设备上观察撕裂和半帧。GLES2 会按 `wlr_buffer` 缓存 EGLImage 和 FBO，但每次仍创建纹理包装，并可能重新绑定图像。
-- **开关与回退：** 普通启动项选择 Intel 且不设置 `WLR_DRM_MGPU_CPU_COPY`；`nvidia-compositor` 特化选择 NVIDIA 并启用该变量。单独将该变量设为 `0` 不会将渲染器切出 NVIDIA。开启 CPU copy 时，如果未指定渲染节点或渲染节点与主扫描设备属于同一物理 GPU，主 DRM backend 跳过 CPU copy，并以 ERROR 级别记录原因；分配器也按物理设备比较而不是比较 fd 数字，同卡保留 backend fd。节点无效或无法辨认设备则报错，不猜测设备关系。黑屏时切 `getty@tty2` 或启动旧世代。
-- **验证：** 新版补丁已构建通过 wlroots、Umbriel 与 `mooling-laptop` 系统闭包；Umbriel 构建测试 91 项通过、71 项跳过。该补丁已在实际双显卡设备上稳定使用了一段时间；曾在一次游戏直播时发生系统卡死，但尚未确认与此补丁有关。旧版已在 generation 38 登录成功，`nvidia-smi` 的进程列表能看到 `umbriel` 使用 NVIDIA 显存；`systemctl --user show umbriel.service -p Environment` 在 `nvidia-compositor` 特化中应含两个变量，在普通启动项中只应包含 Intel 渲染设备；日志不应再出现 `Failed to pick primary buffer format`、`Unsupported CPU copy read format` 或每帧重复的 `eglCreateImageKHR` 错误。若黑屏，优先看 `Failed to import source buffer into CPU copy renderer`、`Failed to read pixels`、`Failed to upload CPU copy buffer` 或 `Failed to prepare source buffer for multi-GPU blit`。
+- **开关与回退：** 普通启动项选择 Intel 且不设置 `WLR_DRM_MGPU_CPU_COPY`；`noctalia-nvidia` 特化选择 NVIDIA 并启用该变量。单独将该变量设为 `0` 不会将渲染器切出 NVIDIA。开启 CPU copy 时，如果未指定渲染节点或渲染节点与主扫描设备属于同一物理 GPU，主 DRM backend 跳过 CPU copy，并以 ERROR 级别记录原因；分配器也按物理设备比较而不是比较 fd 数字，同卡保留 backend fd。节点无效或无法辨认设备则报错，不猜测设备关系。黑屏时切 `getty@tty2` 或启动旧世代。
+- **验证：** 新版补丁已构建通过 wlroots、Umbriel 与 `mooling-laptop` 系统闭包；Umbriel 构建测试 91 项通过、71 项跳过。该补丁已在实际双显卡设备上稳定使用了一段时间；曾在一次游戏直播时发生系统卡死，但尚未确认与此补丁有关。旧版已在 generation 38 登录成功，`nvidia-smi` 的进程列表能看到 `umbriel` 使用 NVIDIA 显存；`systemctl --user show umbriel.service -p Environment` 在 `noctalia-nvidia` 特化中应含两个变量，在普通启动项中只应包含 Intel 渲染设备；日志不应再出现 `Failed to pick primary buffer format`、`Unsupported CPU copy read format` 或每帧重复的 `eglCreateImageKHR` 错误。若黑屏，优先看 `Failed to import source buffer into CPU copy renderer`、`Failed to read pixels`、`Failed to upload CPU copy buffer` 或 `Failed to prepare source buffer for multi-GPU blit`。
 - **录屏边界：** 即使合成移到 NVIDIA，`gpu-screen-recorder` 仍按 eDP-1 连接的 Intel 做 KMS 捕获和 VAAPI 编码，不会自动改用 NVENC；要 NVENC 仍应使用 OBS 加 PipeWire 屏幕捕获。此补丁只改善合成路径。
 - **上游：** wlroots 的 multi-GPU 复制路径见 MR [!4556](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/4556) 与 [!4055](https://gitlab.freedesktop.org/wlroots/wlroots/-/merge_requests/4055)；两者仍未合并，且假设 dma-buf 可跨 GPU 导入。NVIDIA 的 dma-buf 限制见 [open-gpu-kernel-modules#243](https://github.com/NVIDIA/open-gpu-kernel-modules/discussions/243)。
 - **移除条件：** wlroots 上游实现可用的跨 GPU CPU copy、NVIDIA 驱动支持导入 Intel dma-buf，或笔记本不再使用 Umbriel 时，删除补丁、笔记本配置中的包覆盖和 CPU copy 开关。同步调整范围测试，若仍需选择渲染设备则保留相应配置。
@@ -527,7 +526,7 @@
 ### Umbriel 层改用 greetd 的 noctalia-greeter
 
 - **位置：** `modules/desktop/noctalia/login-manager/default.nix`；通过 `my.loginManager` 选择，未选中 dux 时不为了登录器启用 niri。
-- **原因：** noctalia-greeter 在 greetd 上运行，自带 wlroots 合成器（`noctalia-greeter-compositor`），登录界面与会话合成器互相独立。Umbriel 层因此不再需要为了让 dux-greeter 有 niri 可跑而启用 `programs.niri`，会话列表也不再出现 stock niri 入口。
+- **原因：** Noctalia Greeter 自带 wlroots 合成器，独立于用户会话。Dux 要求 `programs.niri.enable`，而 Nixpkgs 的 `nixos/modules/programs/wayland/niri.nix` 还会注册 Niri 登录入口。因此仅在 Dux 且用户只选 Umbriel 时将 `sessionPackages` 限为 Umbriel。Dux 能够在不注册 Niri 会话的情况下运行后，移除此例外，并用 `tests/noctalia-eval.nix` 的 `umbriel-dux` 用例复查。
 - **与 VMware 的区别：** 「登录器不能用 noctalia-greeter」一节记录的是 vmwgfx 上的 dmabuf 问题；本机 eDP 由 i915 驱动，不是同一条渲染路径。构建期只能确认 greetd 命令、`greeter.toml` 与同步规则正确，实际画面仍需重启后确认。
 - **外观：** `login-manager/default.nix` 打开 `shell.greeter_sync.auto_sync`，Noctalia 把壁纸、调色板、深浅模式、圆角缩放、Shell 字体与显示器布局写入 `/var/lib/noctalia-greeter/sync.toml`；`passwordlessSyncUsers` 让当前用户免密调用受约束的同步助手，助手不接受会话命令。`greeter.toml` 的声明值优先于同步值，所以本层只声明键盘与光标，不写壁纸和调色板；首次登录前同步文件不存在，登录界面使用 greeter 自带默认外观，登录后自动补齐。
 - **逃生通道：** `getty@tty2` 与 dux 层相同，tty1 归 greetd；模板实例单元必须同时声明 `wantedBy = [ "getty.target" ]`。
@@ -579,11 +578,27 @@
 
 相关提交： `bd9bd97`（`fix!: remove apollo/sunshine streaming service completely`）
 
+### DMS 日照计划缺少坐标
+
+- **位置：** `modules/desktop/dms/theme.nix` 及同目录下的 `fill-solar-location.py`。
+- **原因：** [会话默认值](https://github.com/AvengeMedia/DankMaterialShell/blob/b1417deaa3d303080c80a9be1f39454df5d152ba/quickshell/Common/settings/SessionSpec.js#L153-L170)中的经纬度为零。[ThemeAutoService](https://github.com/AvengeMedia/DankMaterialShell/blob/b1417deaa3d303080c80a9be1f39454df5d152ba/quickshell/Services/ThemeAutoService.qml#L298-L336) 仅在两者都非零时发送手动位置。这些字段属于可写会话，不属于主设置。夜间色温计划共用坐标，但本修复不会打开夜间色温调节。
+- **范围：** 为新会话初始化位置。旧会话只有在已开启按位置切换、未用 IP 定位、两个坐标都缺失时才补齐。不覆盖手动位置、仅填一项的坐标、定时计划或关闭的计划。主机位置后续变化不会替换会话已有位置。
+- **移除与验证：** 不再存在缺位置的计划，或上游支持在保留可写会话的同时声明主机默认位置后，可移除修补步骤。运行 `nix build --offline --no-link --impure --file tests/dms-solar.nix`。
+
+### DMS 与 Noctalia 切换时的 Qt6 配置
+
+- **位置：** 两个桌面的界面模块共同导入 `modules/desktop/qt6ct-handoff.nix`。
+- **原因：** DMS 在可写文件中[写入图标主题](https://github.com/AvengeMedia/DankMaterialShell/blob/b1417deaa3d303080c80a9be1f39454df5d152ba/quickshell/Common/SettingsData.qml#L2044-L2072)并[修改 Qt 配色](https://github.com/AvengeMedia/DankMaterialShell/blob/b1417deaa3d303080c80a9be1f39454df5d152ba/quickshell/scripts/qt.sh#L21-L65)。切回 Noctalia 时，如果该文件与 `.backup` 同时存在，Home Manager 的整个激活过程会在 `checkLinkTargets` 中止。
+- **例外：** 仅对声明式的 `qt6ct/qt6ct.conf` 启用 `force`，跳过固定后缀检查。在 `writeBoundary` 之后、`linkGeneration` 之前将普通文件保存到 `qt6ct.conf.writable`，如有旧的普通副本则编号保留。遇到非预期链接或特殊文件时拒绝替换。DMS 在 `linkGeneration` 之后仅当目标不存在时还原可写文件。全局备份保护保持启用。旧代次没有这套交接逻辑。
+- **首次使用：** [Matugen 刷新 Qt 的逻辑](https://github.com/AvengeMedia/DankMaterialShell/blob/b1417deaa3d303080c80a9be1f39454df5d152ba/core/internal/matugen/matugen.go#L1837-L1843)只更新时间戳，不会创建文件。仅当两个路径均不存在时，DMS 激活步骤才复制一份可写配置，设置 `custom_palette=true` 和 `DankMatugen.colors` 路径，不指定图标主题。若 DMS 能在刷新 Qt 前可靠地初始化文件，即可移除这一步。
+- **移除条件：** 两个桌面可以采用相同的文件管理方式，既不会替换声明式链接，也不影响 DMS 更新图标与配色。更换 Home Manager 文件激活器前需要重新验证激活顺序。
+- **验证：** `nix build --offline --no-link --impure --file tests/qt6ct-handoff.nix` 在临时家目录中运行锁定版本的 Home Manager 文件操作和 DMS Qt 脚本。
+
 ### Home Manager 冲突备份后缀
 
 - **位置：** `modules/core.nix` 的 `home-manager.backupFileExtension = "backup"`。
 - **影响：** 激活时会将与 Home Manager 目标文件冲突的既有文件重命名为 `.backup`；原用于处理由 DMS/Niri 运行时管理的 `config.kdl` 冲突。
-- **相关提交：** `64177f6`（`fix: add home-manager.backupFileExtension to resolve config.kdl conflicts`）；`a383c84`（`fix!: stop declaratively managing DMS and NvChad runtime config`）移除了最初的配置冲突来源。运行时 Niri/DMS 配置已不再由 Home Manager 声明式管理，因此需重新确认该后缀是否仍有必要。
+- **DMS 迁移：** Home Manager 现已管理 Niri 入口文件和 DMS 的 `settings.json`，不接管会话状态。DMS 不再启用 `home.overwriteBackup`。如果冲突的普通文件和它的 `.backup` 同时存在，激活前应将两者另行保存。旧的 `config.d/00-nixos.json` 需要单独检查，因为 [DMS 会在主设置之后加载分片](https://github.com/duxlabs-dev/dux-docs/blob/f26ac7bb4cfb1b842ad6b89704d3f7dcf2d40f68/docs/dms/managing.mdx#L248-L254)。
 - **移除条件：** 不存在其他需要保留的 Home Manager 目标文件冲突，且移除该选项后的 Home Manager 激活成功。
 - **复查方法：** 临时移除该选项后执行常规 `nixos-rebuild switch`；若激活报出文件冲突，先确认该目标文件是否应由 Home Manager 接管，再决定是否保留该后缀。
 

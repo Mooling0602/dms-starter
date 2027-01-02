@@ -23,7 +23,7 @@ let
 in
 
 {
-  config = lib.mkIf (config.my.compositor == "niri") {
+  config = lib.mkIf (builtins.elem "niri" config.my.compositors) {
     provide.my.compositorDisplayProtocol = "wayland";
     programs.niri.enable = true;
     home-manager.extraSpecialArgs.niriOutputFile = niriOutputFile;

@@ -9,47 +9,17 @@
 
 {
   xdg.portal = {
-    enable = true;
-    config = {
-      common = {
-        default = [
-          "kde"
-          "gtk"
-        ];
-        "org.freedesktop.impl.portal.FileChooser" = [ "kde" ];
-        "org.freedesktop.impl.portal.Settings" = [ "gtk" ];
-        # ScreenCast/Screenshot/RemoteDesktop must use the gnome backend: the
-        # kde backend needs KWin DBus interfaces, which do not exist in a niri
-        # session. niri implements org.gnome.Mutter.ScreenCast, matching the
-        # gnome portal (installed automatically by the niri NixOS module).
-        "org.freedesktop.impl.portal.ScreenCast" = [ "gnome" ];
-        "org.freedesktop.impl.portal.Screenshot" = [ "gnome" ];
-        "org.freedesktop.impl.portal.RemoteDesktop" = [ "gnome" ];
-        # Keyboard/mouse sharing (Deskflow / Synergy 3 / Input Leap as the
-        # server) needs an InputCapture backend, which niri itself does not
-        # implement (niri#823 is still open); nix-packages' niri-input-portal
-        # provides it. Clipboard must be routed along: the clipboard portal
-        # attaches to the session created by InputCapture, and another backend
-        # would trap clients in a create/destroy loop (see MAINTENANCE.md).
-        "org.freedesktop.impl.portal.InputCapture" = [ "niri-input" ];
-        "org.freedesktop.impl.portal.Clipboard" = [ "niri-input" ];
-      };
-      niri = {
-        default = [
-          "kde"
-          "gtk"
-        ];
-        "org.freedesktop.impl.portal.FileChooser" = [ "kde" ];
-        "org.freedesktop.impl.portal.Settings" = [ "gtk" ];
-        "org.freedesktop.impl.portal.ScreenCast" = [ "gnome" ];
-        "org.freedesktop.impl.portal.Screenshot" = [ "gnome" ];
-        "org.freedesktop.impl.portal.RemoteDesktop" = [ "gnome" ];
-        "org.freedesktop.impl.portal.InputCapture" = [ "niri-input" ];
-        "org.freedesktop.impl.portal.Clipboard" = [ "niri-input" ];
-      };
+    config.niri = {
+      # Niri implements Mutter ScreenCast, not the KWin interfaces.
+      "org.freedesktop.impl.portal.ScreenCast" = [ "gnome" ];
+      "org.freedesktop.impl.portal.Screenshot" = [ "gnome" ];
+      "org.freedesktop.impl.portal.RemoteDesktop" = [ "gnome" ];
+      # Clipboard must use the backend that created the InputCapture session.
+      "org.freedesktop.impl.portal.InputCapture" = [ "niri-input" ];
+      "org.freedesktop.impl.portal.Clipboard" = [ "niri-input" ];
+      "org.freedesktop.impl.portal.GlobalShortcuts" = [ "none" ];
     };
     extraPortals = [
-      pkgs.kdePackages.xdg-desktop-portal-kde
       pkgs.niri-input-portal
       pkgs.xdg-desktop-portal-gnome
     ];
@@ -66,7 +36,9 @@
     Unit = {
       Description = "InputCapture portal backend for niri";
       PartOf = [ "graphical-session.target" ];
-      After = [ "graphical-session.target" ];
+      ConditionEnvironment = "XDG_CURRENT_DESKTOP=niri";
+      Requisite = [ "niri.service" ];
+      After = [ "graphical-session.target" "niri.service" ];
     };
     Service = {
       Type = "dbus";
@@ -85,9 +57,5 @@
       [ "org.freedesktop.impl.portal.Settings;" ]
       [ "" ]
       (builtins.readFile "${pkgs.xdg-desktop-portal-gnome}/share/xdg-desktop-portal/portals/gnome.portal");
-    "xdg-desktop-portal/portals/kde.portal".text = builtins.replaceStrings
-      [ "org.freedesktop.impl.portal.Settings;" ]
-      [ "" ]
-      (builtins.readFile "${pkgs.kdePackages.xdg-desktop-portal-kde}/share/xdg-desktop-portal/portals/kde.portal");
   };
 }

@@ -6,6 +6,9 @@ let
   arm = builtins.getFlake (root + "?dir=platforms/aarch64-linux");
   laptop = x86.nixosConfigurations.mooling-laptop.config;
   tablet = arm.nixosConfigurations.mooling-mipad5.config;
+  tabletBoth = (arm.nixosConfigurations.mooling-mipad5.extendModules {
+    modules = [ { my.compositors = [ "umbriel" "niri" ]; } ];
+  }).config;
   check = c:
     assert c.my.bootloader == "systemd-boot";
     assert c.system.boot.loader.id == c.my.bootloader;
@@ -21,10 +24,11 @@ in
     assert !laptop.boot.loader.systemd-boot.installDeviceTree;
     assert laptop.my.laptopCompositorGpu == "intel";
     check laptop;
-  nvidia = let child = laptop.specialisation.nvidia-compositor.configuration; in
-    assert child.my.laptopCompositorGpu == "nvidia";
-    check child;
+  variants = builtins.mapAttrs (_: child: check child.configuration) laptop.specialisation;
   tablet = let sd = tablet.boot.loader.systemd-boot; in
+    assert !tablet.my.multipleDesktops && tablet.my.desktop == "noctalia";
+    assert tablet.my.desktopLayer == tablet.my.desktop;
+    assert tablet.specialisation == { } && tablet.provide.my.bootProfiles == [ ];
     assert tablet.boot.loader.efi.efiSysMountPoint == "/boot/efi";
     assert !tablet.boot.loader.efi.canTouchEfiVariables;
     assert sd.installDeviceTree;
@@ -34,4 +38,10 @@ in
     assert builtins.elem "efi /EFI/Android/Reboot2Android.efi"
       (arm.inputs.nixpkgs.lib.splitString "\n" sd.extraEntries."android.conf");
     check tablet;
+  tablet-two-sessions =
+    assert tabletBoth.specialisation == { } && tabletBoth.provide.my.bootProfiles == [ ];
+    assert tabletBoth.services.displayManager.noctalia-greeter.enable;
+    assert tabletBoth.services.displayManager.defaultSession == "umbriel";
+    assert builtins.sort builtins.lessThan tabletBoth.services.displayManager.sessionData.sessionNames == [ "niri" "umbriel" ];
+    check tabletBoth;
 }
