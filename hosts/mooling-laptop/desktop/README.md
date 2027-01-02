@@ -24,6 +24,6 @@ Look for `noctalia-intel` in the system label after the generation number. It id
 
 The optional GRUB backend is not the installed laptop loader. Its menu starts with Noctalia and DankMaterialShell. Each opens a GPU list with NVIDIA first, then Intel. With no saved choices the timeout selects Noctalia and NVIDIA, not the Intel base. Each desktop remembers its own GPU. Single desktop mode shows GPUs directly without changing the saved desktop. For example, after choosing DMS with Intel, temporarily using Noctalia alone does not replace the DMS preference.
 
-Run `nix eval --offline --impure --json --file tests/laptop-desktops-eval.nix` from the repository root to check the mapping and desktop isolation. Keep a tested fallback with the current storage layout. On this laptop, never boot generation 86 or earlier.
+Run `nix eval --offline --impure --json --file tests/laptop-desktops-eval.nix` from the repository root to check the mapping and desktop isolation. Select a tested fallback by its storage layout and available system closure, not by a generation cutoff. See the [GRUB trial and recovery plan](../GRUB.md).
 
 [简体中文](README.zh.md)
